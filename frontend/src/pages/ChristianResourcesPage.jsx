@@ -6,24 +6,34 @@ import { Button } from "@/components/ui/button";
 import { ResourceCard } from "@/components/ResourceCard";
 import { getResources } from "@/lib/api";
 
+const christianImages = {
+  congregation: "https://customer-assets.emergentagent.com/job_recursos-edu/artifacts/8l3wji5i_image.png",
+  portrait: "https://customer-assets.emergentagent.com/job_recursos-edu/artifacts/m7ko60nv_foto%20yennifer%20ortiz%20sof%C3%A1%20azul.jpg",
+  promise: "https://customer-assets.emergentagent.com/job_recursos-edu/artifacts/2sbs38kk_La%20Ciencia%20de%20Dios.png.jpg",
+  board: "https://customer-assets.emergentagent.com/job_recursos-edu/artifacts/awzzivxj_IMG_20230919_210030.jpg",
+};
+
 const pillarCards = [
   {
     icon: Church,
     title: "Formación para iglesias cristianas",
     description:
       "Esta página queda preparada para organizar materiales, currículos y acompañamiento enfocados en ministerios, colegios cristianos e iniciativas de impacto social.",
+    image: christianImages.congregation,
   },
   {
     icon: Headphones,
     title: "Contenido multimedia",
     description:
       "Podrás subir canciones, podcasts, audios y videos para reproducirlos dentro del portal y también ofrecer su descarga.",
+    image: christianImages.promise,
   },
   {
     icon: Mic2,
     title: "Espacio listo para nuevos textos",
     description:
       "Dejé esta sección preparada para recibir el contenido nuevo que luego quieras incorporar sobre Método Zitro en contextos cristianos.",
+    image: christianImages.board,
   },
 ];
 
@@ -61,26 +71,51 @@ export default function ChristianResourcesPage() {
           </div>
         </motion.div>
 
-        <motion.div initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }} className="rounded-[2rem] border border-slate-200 bg-white p-8 shadow-sm">
+        <motion.div initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }} className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm" data-testid="christian-hero-image-card">
+          <img src={christianImages.congregation} alt="Encuentro comunitario en iglesia cristiana" className="aspect-[16/11] w-full object-cover object-center" data-testid="christian-hero-image" />
+        </motion.div>
+      </section>
+
+      <section className="mt-10 grid gap-6 lg:grid-cols-[0.78fr_1.22fr]">
+        <motion.article initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm" data-testid="christian-portrait-card">
+          <img src={christianImages.portrait} alt="Yennifer Ortiz en retrato institucional" className="aspect-[4/5] w-full object-cover object-center" data-testid="christian-portrait-image" />
+        </motion.article>
+
+        <motion.div initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="rounded-[2rem] border border-slate-200 bg-white p-8 shadow-sm">
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Estado de esta sección</p>
-          <h2 className="mt-4 font-heading text-3xl font-semibold text-slate-900">Base creada para que luego añadas tu contenido propio.</h2>
-          <p className="mt-4 text-sm leading-7 text-slate-600" data-testid="christian-page-placeholder-text">
-            Por ahora dejé el diseño, la estructura y el catálogo inicial listos. Cuando me compartas los textos y recursos nuevos, esta página se puede ampliar sin volver a construir la base.
+          <h2 className="mt-4 font-heading text-3xl font-semibold text-slate-900">Base creada para expandir el acompañamiento a iglesias cristianas.</h2>
+          <p className="mt-4 text-sm leading-8 text-slate-600" data-testid="christian-page-placeholder-text">
+            Ya integré tus imágenes propias para que esta sección tenga una identidad más auténtica. Cuando me compartas los textos y recursos finales, podremos complementar esta base con materiales, rutas y contenido de formación cristiana.
           </p>
           <div className="mt-8 rounded-[1.5rem] bg-amber-50 p-5 text-sm leading-7 text-amber-900" data-testid="christian-page-admin-note">
             Desde el panel administrador ya puedes cargar videos, canciones, podcasts, documentos y más archivos para esta sección.
+          </div>
+          <div className="mt-8 overflow-hidden rounded-[1.5rem] border border-slate-200 bg-slate-50" data-testid="christian-promise-card">
+            <img src={christianImages.promise} alt="Mensaje inspirador con identidad Método Zitro" className="aspect-[16/10] w-full object-cover object-center" data-testid="christian-promise-image" />
           </div>
         </motion.div>
       </section>
 
       <section className="mt-10 grid gap-5 md:grid-cols-3">
-        {pillarCards.map(({ icon: Icon, title, description }) => (
+        {pillarCards.map(({ icon: Icon, title, description, image }) => (
           <article key={title} className="rounded-[1.75rem] border border-slate-200 bg-white p-6 shadow-sm" data-testid={`christian-pillar-${title.toLowerCase().replaceAll(" ", "-")}`}>
+            <div className="overflow-hidden rounded-[1.5rem] border border-slate-200">
+              <img src={image} alt={title} className={`w-full ${title === "Espacio listo para nuevos textos" ? "aspect-[4/5] object-contain bg-slate-50" : "aspect-[4/3] object-cover"} object-center`} data-testid={`christian-pillar-image-${title.toLowerCase().replaceAll(" ", "-")}`} />
+            </div>
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-[#1E3A8A]"><Icon className="h-5 w-5" /></div>
             <h3 className="mt-5 font-heading text-2xl font-semibold text-slate-900">{title}</h3>
             <p className="mt-3 text-sm leading-7 text-slate-600">{description}</p>
           </article>
         ))}
+      </section>
+
+      <section className="mt-12 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
+        <motion.article initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm" data-testid="christian-gallery-congregation-card">
+          <img src={christianImages.congregation} alt="Congregación reunida en evento cristiano" className="aspect-[16/10] w-full object-cover object-center" data-testid="christian-gallery-congregation-image" />
+        </motion.article>
+        <motion.article initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm" data-testid="christian-gallery-board-card">
+          <img src={christianImages.board} alt="Material visual cristiano Método Zitro" className="aspect-[16/10] w-full object-contain bg-slate-50 object-center" data-testid="christian-gallery-board-image" />
+        </motion.article>
       </section>
 
       <section className="mt-14">

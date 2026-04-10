@@ -59,3 +59,5 @@ RECURSOS PARA INSTITUCIONES EDUCATIVAS
 - Se afinó el encabezado con logo más grande, subtítulo “Área educativa” más institucional y un título “Portal institucional” más alto y condensado, alineado a la izquierda como en la referencia.
 
 - Se integraron imágenes reales del cliente en la sección “Para colegios”, usándolas en banner principal, tarjetas y galería institucional.
+- El encabezado “Portal institucional” dejó de quedar inmóvil y ahora sube y baja con la página para no tapar la lectura.
+- Se integraron imágenes propias del cliente en la sección “Para iglesias cristianas”, incluyendo banner principal, retrato institucional, imagen inspiracional y material visual del método.
