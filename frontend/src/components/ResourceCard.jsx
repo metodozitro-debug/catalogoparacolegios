@@ -16,10 +16,19 @@ const formatIcons = {
 
 export const ResourceCard = ({ resource, compact = false }) => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [downloadStarted, setDownloadStarted] = useState(false);
   const Icon = formatIcons[resource.format] || FileText;
 
   const handleContinueDownload = () => {
-    window.open(getDownloadUrl(resource.slug), "_blank", "noopener,noreferrer");
+    const anchor = document.createElement("a");
+    anchor.href = getDownloadUrl(resource.slug);
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    anchor.download = "";
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    setDownloadStarted(true);
     setIsDialogOpen(false);
   };
 
@@ -73,6 +82,11 @@ export const ResourceCard = ({ resource, compact = false }) => {
                 <p className="mt-1 font-medium text-slate-700" data-testid={`resource-size-${resource.slug}`}>
                   {resource.file_size}
                 </p>
+                {downloadStarted ? (
+                  <p className="mt-2 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700" data-testid={`resource-download-started-${resource.slug}`}>
+                    Descarga iniciada
+                  </p>
+                ) : null}
               </div>
 
               <Button className="rounded-full bg-[#1E3A8A] px-4 text-white hover:bg-[#1E40AF]" data-testid={`resource-download-${resource.slug}`} onClick={() => setIsDialogOpen(true)}>

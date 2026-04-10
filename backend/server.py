@@ -10,6 +10,8 @@ from pydantic import BaseModel, Field, ConfigDict, EmailStr
 from typing import List, Literal
 import uuid
 from datetime import datetime, timezone
+from urllib.parse import quote
+from unicodedata import normalize
 
 from catalog_data import PORTAL_OVERVIEW, RESOURCES
 
@@ -189,8 +191,13 @@ async def download_resource(resource_slug: str):
             "- Observaciones y próximos pasos",
         ]
     )
-    filename = f"{resource['title'].lower().replace(' ', '-').replace('/', '-')}.md"
-    headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
+    raw_title = resource["title"].replace("/", "-").strip()
+    ascii_title = normalize("NFKD", raw_title).encode("ascii", "ignore").decode("ascii")
+    safe_filename = f"{ascii_title.lower().replace(' ', '-')}".replace("--", "-") + ".md"
+    utf8_filename = quote(f"{raw_title}.md")
+    headers = {
+        "Content-Disposition": f"attachment; filename=\"{safe_filename}\"; filename*=UTF-8''{utf8_filename}"
+    }
     return PlainTextResponse(content=content, headers=headers, media_type="text/markdown")
 
 
