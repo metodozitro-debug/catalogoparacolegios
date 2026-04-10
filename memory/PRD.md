@@ -10,7 +10,7 @@ RECURSOS PARA INSTITUCIONES EDUCATIVAS
 - Descarga protegida por autenticación: el usuario se registra con nombre, correo, institución y teléfono; su contraseña es su número telefónico.
 - Panel administrador con autenticación propia, gestión de recursos, carga/reemplazo de archivos reales, creación de categorías y vistas de usuarios/descargas/contactos.
 - Recursos multimedia compatibles con reproducción en línea mediante endpoint de stream y descarga autenticada.
-- Integración Google Sheets preparada como estado/configuración pendiente hasta recibir credenciales reales.
+- Google Sheets conectado mediante Apps Script webhook real para sincronizar usuarios, descargas y contactos.
 
 ## Implementado
 - Portal público completo con catálogo filtrable, descargas, novedades, contacto y donaciones.
@@ -21,12 +21,13 @@ RECURSOS PARA INSTITUCIONES EDUCATIVAS
 - Soporte para documentos, videos, canciones y podcasts; estos medios pueden reproducirse y descargarse.
 - Nueva pestaña externa “Qué es Método Zitro” apuntando a yenniferortiz.com.
 - Nueva página interna “Recursos para iglesias cristianas” con base visual, espacio para contenido futuro y catálogo inicial.
+- Sincronización real a Google Sheets vía Apps Script para usuarios, contactos y descargas; el panel ya muestra estado conectado.
 
 ## Backlog priorizado
 ### P0
-- Conectar Google Sheets real para sincronizar usuarios, descargas y contactos.
 - Permitir cambiar credenciales del administrador temporal desde el panel.
 - Añadir gestión de múltiples administradores desde interfaz.
+- Hardening de sincronización: reintentos o cola para fallos transitorios del webhook.
 
 ### P1
 - Editar/eliminar categorías desde el panel.
@@ -40,8 +41,7 @@ RECURSOS PARA INSTITUCIONES EDUCATIVAS
 - Mejorar la librería multimedia con carátulas, listas y agrupación por tipo.
 
 ## Próximas tareas
-1. Recibir Google Client ID, Google Client Secret y Spreadsheet ID.
-2. Reemplazar credenciales temporales del admin por las definitivas del cliente.
-3. Activar sincronización real con Google Sheets.
-4. Extender el panel para múltiples administradores y acciones de edición más profundas.
-5. Cargar textos y recursos finales para la sección de iglesias cristianas.
+1. Reemplazar credenciales temporales del admin por las definitivas del cliente.
+2. Añadir múltiples administradores administrables desde la interfaz.
+3. Implementar reintentos o registro de fallos para el webhook de Google Sheets.
+4. Cargar textos y recursos finales para la sección de iglesias cristianas.
