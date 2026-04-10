@@ -53,3 +53,5 @@ RECURSOS PARA INSTITUCIONES EDUCATIVAS
 - La sincronización con Google Sheets ahora reintenta hasta 5 veces y registra eventos visibles en la pestaña de sincronización.
 
 - Se actualizó el orden del menú principal y se renombraron las pestañas a: Inicio, Para colegios, Para iglesias cristianas, Qué es Método Zitro?, Donaciones, Contacto y Novedades.
+
+- El menú principal se refinó visualmente en dos filas equilibradas, con botones más grandes, estilo cercano a la referencia, estado activo con borde marcado, botón Admin discreto y botón Solicitar información destacado.

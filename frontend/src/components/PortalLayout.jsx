@@ -15,89 +15,105 @@ const navItems = [
 
 export const PortalLayout = ({ children }) => {
   const { userSession, logoutUser } = useAuth();
+  const firstRowItems = navItems.slice(0, 4);
+  const secondRowItems = navItems.slice(4);
+
+  const renderNavItem = ({ to, href, label, icon: Icon, external }) => {
+    const baseClasses = "inline-flex min-h-[68px] items-center justify-center gap-3 rounded-[1.85rem] border-2 border-transparent bg-white px-6 py-4 text-base font-medium text-slate-700 shadow-[0_12px_30px_rgba(15,23,42,0.06)] transition-all hover:-translate-y-0.5 hover:border-slate-200 hover:text-slate-900";
+
+    if (external) {
+      return (
+        <a
+          key={label}
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+          data-testid={`nav-link-${label.toLowerCase()}`}
+          className={`${baseClasses} min-w-[240px]`}
+        >
+          <Icon className="h-5 w-5 shrink-0" />
+          <span>{label}</span>
+        </a>
+      );
+    }
+
+    return (
+      <NavLink
+        key={to}
+        to={to}
+        data-testid={`nav-link-${label.toLowerCase()}`}
+        className={({ isActive }) =>
+          `${baseClasses} ${
+            isActive
+              ? "border-slate-900 text-slate-900 shadow-[0_18px_35px_rgba(15,23,42,0.08)]"
+              : "border-transparent"
+          }`
+        }
+      >
+        <Icon className="h-5 w-5 shrink-0" />
+        <span>{label}</span>
+      </NavLink>
+    );
+  };
 
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(30,58,138,0.08),_transparent_28%),linear-gradient(180deg,_#f8fafc_0%,_#eef3f8_52%,_#f8fafc_100%)] text-slate-900">
       <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/80 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4 sm:px-8 lg:px-12">
-          <NavLink
-            to="/"
-            className="flex items-center gap-3"
-            data-testid="site-logo-link"
-          >
-            <div className="flex h-14 w-20 items-center justify-center rounded-2xl bg-white p-2 shadow-lg shadow-blue-900/10 ring-1 ring-slate-200">
-              <img src="/zitro-logo.png" alt="Logo Zitro" className="max-h-full w-full object-contain" data-testid="site-logo-image" />
-            </div>
-            <div>
-              <p className="font-heading text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">
-                Área educativa
-              </p>
-              <p className="font-heading text-lg font-semibold text-slate-900">
-                Portal institucional
-              </p>
-            </div>
-          </NavLink>
+        <div className="mx-auto flex max-w-7xl flex-col gap-6 px-6 py-5 sm:px-8 lg:px-12">
+          <div className="flex flex-wrap items-start justify-between gap-6">
+            <NavLink
+              to="/"
+              className="flex items-center gap-4"
+              data-testid="site-logo-link"
+            >
+              <div className="flex h-20 w-24 items-center justify-center rounded-[2rem] bg-white p-3 shadow-[0_18px_45px_rgba(15,23,42,0.08)] ring-1 ring-slate-200">
+                <img src="/zitro-logo.png" alt="Logo Zitro" className="max-h-full w-full object-contain" data-testid="site-logo-image" />
+              </div>
+              <div>
+                <p className="font-heading text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">
+                  Área educativa
+                </p>
+                <p className="mt-1 font-heading text-3xl font-semibold text-slate-900 sm:text-4xl">
+                  Portal institucional
+                </p>
+              </div>
+            </NavLink>
 
-          <nav className="flex flex-wrap items-center gap-2" data-testid="primary-navigation">
-            {navItems.map(({ to, href, label, icon: Icon, external }) => {
-              if (external) {
-                return (
-                  <a
-                    key={label}
-                    href={href}
-                    target="_blank"
-                    rel="noreferrer"
-                    data-testid={`nav-link-${label.toLowerCase()}`}
-                    className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
-                  >
-                    <Icon className="h-4 w-4" />
-                    {label}
-                  </a>
-                );
-              }
-
-              return (
-                <NavLink
-                  key={to}
-                  to={to}
-                  data-testid={`nav-link-${label.toLowerCase()}`}
-                  className={({ isActive }) =>
-                    `inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
-                      isActive
-                        ? "bg-slate-900 text-white"
-                        : "bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                    }`
-                  }
-                >
-                  <Icon className="h-4 w-4" />
-                  {label}
-                </NavLink>
-              );
-            })}
-          </nav>
-
-          <div className="flex flex-wrap items-center gap-3">
             {userSession?.user ? (
-              <div className="flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm text-white" data-testid="header-user-session">
+              <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-[0_12px_30px_rgba(15,23,42,0.06)]" data-testid="header-user-session">
                 <Building2 className="h-4 w-4" />
                 <span>{userSession.user.name}</span>
-                <button type="button" onClick={logoutUser} className="rounded-full bg-white/10 px-3 py-1 text-xs hover:bg-white/20" data-testid="header-logout-button">
+                <button type="button" onClick={logoutUser} className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-700 hover:bg-slate-200" data-testid="header-logout-button">
                   Cerrar sesión
                 </button>
               </div>
             ) : null}
+          </div>
 
-            <Button asChild variant="outline" className="rounded-full border-slate-300 px-5 text-slate-700 hover:bg-slate-100" data-testid="header-admin-button">
-              <NavLink to="/admin/login">Admin</NavLink>
-            </Button>
+          <div className="space-y-4">
+            <nav className="flex flex-wrap items-center gap-4" data-testid="primary-navigation">
+              {firstRowItems.map(renderNavItem)}
+            </nav>
 
-            <Button
-              asChild
-              className="rounded-full bg-[#1E3A8A] px-5 text-white hover:bg-[#1E40AF]"
-              data-testid="header-contact-button"
-            >
-              <NavLink to="/contacto">Solicitar información</NavLink>
-            </Button>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <nav className="flex flex-wrap items-center gap-4" data-testid="secondary-navigation">
+                {secondRowItems.map(renderNavItem)}
+              </nav>
+
+              <div className="flex flex-wrap items-center gap-4">
+                <Button asChild variant="outline" className="min-h-[64px] rounded-[1.75rem] border-slate-200 bg-white px-6 text-base text-slate-700 shadow-[0_12px_30px_rgba(15,23,42,0.06)] hover:bg-slate-50" data-testid="header-admin-button">
+                  <NavLink to="/admin/login">Admin</NavLink>
+                </Button>
+
+                <Button
+                  asChild
+                  className="min-h-[68px] rounded-[1.85rem] bg-[#2946A6] px-8 text-base text-white shadow-[0_18px_35px_rgba(41,70,166,0.32)] hover:bg-[#233E96]"
+                  data-testid="header-contact-button"
+                >
+                  <NavLink to="/contacto">Solicitar información</NavLink>
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
       </header>
