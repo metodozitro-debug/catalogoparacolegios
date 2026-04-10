@@ -37,6 +37,8 @@ temp_admin_username = os.environ["TEMP_ADMIN_USERNAME"]
 temp_admin_password = os.environ["TEMP_ADMIN_PASSWORD"]
 apps_script_webhook_url = os.environ.get("APPS_SCRIPT_WEBHOOK_URL")
 apps_script_webhook_secret = os.environ.get("APPS_SCRIPT_WEBHOOK_SECRET")
+definitive_admins_raw = os.environ.get("DEFINITIVE_ADMINS_JSON", "[]")
+temp_admin_active = os.environ.get("TEMP_ADMIN_ACTIVE", "true").lower() == "true"
 
 client = AsyncIOMotorClient(mongo_url)
 db = client[db_name]
@@ -175,7 +177,7 @@ class UserLoginRequest(BaseModel):
 
 class AdminLoginRequest(BaseModel):
     username: str = Field(min_length=3, max_length=80)
-    password: str = Field(min_length=6, max_length=120)
+    password: str = Field(min_length=4, max_length=120)
 
 
 class SessionUser(BaseModel):
@@ -199,11 +201,13 @@ class SheetStatus(BaseModel):
 
 
 class AdminOverviewResponse(BaseModel):
+    admins_count: int
     users_count: int
     downloads_count: int
     contacts_count: int
     resources_count: int
     categories_count: int
+    pending_syncs_count: int
     sheets: SheetStatus
 
 
@@ -250,6 +254,33 @@ class CategoryCreateRequest(BaseModel):
     label: str = Field(min_length=2, max_length=120)
     profile: str = Field(min_length=2, max_length=120)
     description: str = Field(min_length=10, max_length=500)
+
+
+class AdminCreateRequest(BaseModel):
+    username: str = Field(min_length=3, max_length=80)
+    password: str = Field(min_length=4, max_length=120)
+
+
+class AdminRecord(BaseModel):
+    id: str
+    username: str
+    name: str
+    created_at: str
+    source: str
+
+
+class SyncEventRecord(BaseModel):
+    id: str
+    kind: str
+    action: str
+    status: str
+    attempts: int
+    max_attempts: int
+    last_error: str
+    target_id: str
+    target_label: str
+    created_at: str
+    updated_at: str
 
 
 def now_utc() -> datetime:
@@ -299,6 +330,15 @@ def get_sheet_status() -> SheetStatus:
         configured=False,
         message="Pendiente de APPS_SCRIPT_WEBHOOK_URL y APPS_SCRIPT_WEBHOOK_SECRET para activar la sincronización.",
     )
+
+
+def parse_definitive_admins() -> List[dict]:
+    try:
+        parsed = json.loads(definitive_admins_raw)
+        return parsed if isinstance(parsed, list) else []
+    except json.JSONDecodeError:
+        logger.warning("DEFINITIVE_ADMINS_JSON no es un JSON válido")
+        return []
 
 
 def build_sheet_sync_payload(kind: str, data: dict) -> tuple[str, dict]:
@@ -402,11 +442,64 @@ async def maybe_sync_sheet(kind: str, data: dict) -> None:
         return None
 
     action, payload = build_sheet_sync_payload(kind, data)
-    try:
-        result = await asyncio.to_thread(post_to_apps_script, action, payload)
-        logger.info("Apps Script sync ok: %s -> %s", kind, result.get("action", action))
-    except Exception as error:
-        logger.warning("Apps Script sync failed for %s: %s", kind, error)
+    target_id = str(
+        payload.get("user_id")
+        or payload.get("download_id")
+        or payload.get("contact_id")
+        or payload.get("recurso_id")
+        or ""
+    )
+    target_label = str(
+        payload.get("nombre")
+        or payload.get("recurso_titulo")
+        or payload.get("titulo")
+        or payload.get("correo")
+        or kind
+    )
+    max_attempts = 5
+    last_error = ""
+
+    for attempt in range(1, max_attempts + 1):
+        try:
+            result = await asyncio.to_thread(post_to_apps_script, action, payload)
+            await db.sync_events.insert_one(
+                {
+                    "id": str(uuid.uuid4()),
+                    "kind": kind,
+                    "action": action,
+                    "status": "success",
+                    "attempts": attempt,
+                    "max_attempts": max_attempts,
+                    "last_error": "",
+                    "target_id": target_id,
+                    "target_label": target_label,
+                    "created_at": iso_now(),
+                    "updated_at": iso_now(),
+                }
+            )
+            logger.info("Apps Script sync ok: %s -> %s", kind, result.get("action", action))
+            return None
+        except Exception as error:
+            last_error = str(error)
+            if attempt < max_attempts:
+                await asyncio.sleep(0.5 * attempt)
+
+    await db.sync_events.insert_one(
+        {
+            "id": str(uuid.uuid4()),
+            "kind": kind,
+            "action": action,
+            "status": "pending",
+            "attempts": max_attempts,
+            "max_attempts": max_attempts,
+            "last_error": last_error,
+            "target_id": target_id,
+            "target_label": target_label,
+            "created_at": iso_now(),
+            "updated_at": iso_now(),
+        }
+    )
+    logger.warning("Apps Script sync failed for %s after %s intentos: %s", kind, max_attempts, last_error)
     return None
 
 
@@ -485,17 +578,41 @@ async def ensure_seed_data() -> None:
     if await db.resources.count_documents({}) == 0:
         await db.resources.insert_many(build_resource_seed())
 
-    existing_admin = await db.admins.find_one({"username": temp_admin_username}, {"_id": 0})
-    if existing_admin is None:
-        await db.admins.insert_one(
-            {
-                "id": str(uuid.uuid4()),
-                "username": temp_admin_username,
-                "name": "Administrador Temporal",
-                "password_hash": hash_password(temp_admin_password),
-                "created_at": iso_now(),
-            }
-        )
+    definitive_admins = parse_definitive_admins()
+    for admin in definitive_admins:
+        username = str(admin.get("username", "")).strip()
+        password = str(admin.get("password", "")).strip()
+        if not username or not password:
+            continue
+        existing_admin = await db.admins.find_one({"username": username}, {"_id": 0})
+        admin_doc = {
+            "id": existing_admin["id"] if existing_admin else str(uuid.uuid4()),
+            "username": username,
+            "name": str(admin.get("name") or username),
+            "password_hash": hash_password(password),
+            "created_at": existing_admin.get("created_at") if existing_admin else iso_now(),
+            "source": "configured",
+        }
+        if existing_admin:
+            await db.admins.update_one({"id": existing_admin["id"]}, {"$set": admin_doc})
+        else:
+            await db.admins.insert_one(admin_doc)
+
+    if not temp_admin_active:
+        await db.admins.delete_many({"username": temp_admin_username})
+    else:
+        existing_admin = await db.admins.find_one({"username": temp_admin_username}, {"_id": 0})
+        if existing_admin is None:
+            await db.admins.insert_one(
+                {
+                    "id": str(uuid.uuid4()),
+                    "username": temp_admin_username,
+                    "name": "Administrador Temporal",
+                    "password_hash": hash_password(temp_admin_password),
+                    "created_at": iso_now(),
+                    "source": "temporary",
+                }
+            )
 
 
 async def get_categories() -> List[dict]:
@@ -808,13 +925,59 @@ async def create_contact_request(payload: ContactRequestCreate):
 @api_router.get("/admin/overview", response_model=AdminOverviewResponse)
 async def admin_overview(_: SessionUser = Depends(get_current_admin)):
     return AdminOverviewResponse(
+        admins_count=await db.admins.count_documents({}),
         users_count=await db.users.count_documents({}),
         downloads_count=await db.downloads.count_documents({}),
         contacts_count=await db.contact_requests.count_documents({}),
         resources_count=await db.resources.count_documents({}),
         categories_count=await db.categories.count_documents({}),
+        pending_syncs_count=await db.sync_events.count_documents({"status": "pending"}),
         sheets=get_sheet_status(),
     )
+
+
+@api_router.get("/admin/admins", response_model=List[AdminRecord])
+async def admin_list(_: SessionUser = Depends(get_current_admin)):
+    admins = await db.admins.find({}, {"_id": 0, "password_hash": 0}).sort("created_at", 1).to_list(500)
+    for admin in admins:
+        admin.setdefault("source", "manual")
+    return [AdminRecord(**admin) for admin in admins]
+
+
+@api_router.post("/admin/admins", response_model=AdminRecord)
+async def create_admin(payload: AdminCreateRequest, _: SessionUser = Depends(get_current_admin)):
+    username = payload.username.strip()
+    existing_admin = await db.admins.find_one({"username": username}, {"_id": 0})
+    if existing_admin is not None:
+        raise HTTPException(status_code=400, detail="Ya existe un administrador con ese usuario")
+
+    admin_doc = {
+        "id": str(uuid.uuid4()),
+        "username": username,
+        "name": username,
+        "password_hash": hash_password(payload.password),
+        "created_at": iso_now(),
+        "source": "manual",
+    }
+    await db.admins.insert_one(admin_doc)
+    return AdminRecord(**{key: value for key, value in admin_doc.items() if key != "password_hash"})
+
+
+@api_router.delete("/admin/admins/{admin_id}")
+async def delete_admin(admin_id: str, current_admin: SessionUser = Depends(get_current_admin)):
+    target_admin = await db.admins.find_one({"id": admin_id}, {"_id": 0})
+    if target_admin is None:
+        raise HTTPException(status_code=404, detail="Administrador no encontrado")
+    if target_admin["id"] == current_admin.id:
+        raise HTTPException(status_code=400, detail="No puedes eliminar tu propia sesión administradora")
+    await db.admins.delete_one({"id": admin_id})
+    return {"ok": True}
+
+
+@api_router.get("/admin/sync-events", response_model=List[SyncEventRecord])
+async def admin_sync_events(_: SessionUser = Depends(get_current_admin)):
+    events = await db.sync_events.find({}, {"_id": 0}).sort("updated_at", -1).to_list(500)
+    return [SyncEventRecord(**event) for event in events]
 
 
 @api_router.get("/admin/resources", response_model=List[ResourceItem])

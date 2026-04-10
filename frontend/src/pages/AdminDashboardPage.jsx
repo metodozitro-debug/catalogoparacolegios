@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { Database, FolderOpen, LogOut, Settings2, Users } from "lucide-react";
+import { Database, FolderOpen, LogOut, Settings2, ShieldCheck, Users, Wifi } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,12 +9,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
   createAdminResource,
+  createAdminAccount,
   createCategory,
+  deleteAdminAccount,
+  getAdminAdmins,
   getAdminCategories,
   getAdminContacts,
   getAdminDownloads,
   getAdminOverview,
   getAdminResources,
+  getAdminSyncEvents,
   getAdminUsers,
   updateAdminResource,
 } from "@/lib/api";
@@ -35,34 +39,42 @@ export default function AdminDashboardPage() {
   const [overview, setOverview] = useState(null);
   const [resources, setResources] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [admins, setAdmins] = useState([]);
   const [users, setUsers] = useState([]);
   const [downloads, setDownloads] = useState([]);
   const [contacts, setContacts] = useState([]);
+  const [syncEvents, setSyncEvents] = useState([]);
   const [selectedResourceId, setSelectedResourceId] = useState(null);
   const [resourceForm, setResourceForm] = useState(emptyResourceForm);
   const [categoryForm, setCategoryForm] = useState({ label: "", profile: "", description: "" });
+  const [adminForm, setAdminForm] = useState({ username: "", password: "" });
   const [savingResource, setSavingResource] = useState(false);
   const [savingCategory, setSavingCategory] = useState(false);
+  const [savingAdmin, setSavingAdmin] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState("");
 
   const token = adminSession?.token;
 
   const loadAdminData = useCallback(async () => {
     if (!token) return;
-    const [overviewData, resourcesData, categoriesData, usersData, downloadsData, contactsData] = await Promise.all([
+    const [overviewData, resourcesData, categoriesData, adminsData, usersData, downloadsData, contactsData, syncEventsData] = await Promise.all([
       getAdminOverview(token),
       getAdminResources(token),
       getAdminCategories(token),
+      getAdminAdmins(token),
       getAdminUsers(token),
       getAdminDownloads(token),
       getAdminContacts(token),
+      getAdminSyncEvents(token),
     ]);
     setOverview(overviewData);
     setResources(resourcesData);
     setCategories(categoriesData);
+    setAdmins(adminsData);
     setUsers(usersData);
     setDownloads(downloadsData);
     setContacts(contactsData);
+    setSyncEvents(syncEventsData);
     setResourceForm((current) => ({
       ...current,
       category_key: current.category_key || categoriesData[0]?.key || "",
@@ -93,6 +105,11 @@ export default function AdminDashboardPage() {
   const handleCategoryChange = (event) => {
     const { name, value } = event.target;
     setCategoryForm((current) => ({ ...current, [name]: value }));
+  };
+
+  const handleAdminChange = (event) => {
+    const { name, value } = event.target;
+    setAdminForm((current) => ({ ...current, [name]: value }));
   };
 
   const startEditing = (resource) => {
@@ -149,6 +166,31 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const submitAdmin = async (event) => {
+    event.preventDefault();
+    setSavingAdmin(true);
+    try {
+      await createAdminAccount(token, adminForm);
+      setAdminForm({ username: "", password: "" });
+      setFeedbackMessage("Administrador agregado correctamente.");
+      await loadAdminData();
+    } catch (error) {
+      setFeedbackMessage(error?.response?.data?.detail || "No fue posible crear el administrador.");
+    } finally {
+      setSavingAdmin(false);
+    }
+  };
+
+  const removeAdmin = async (adminId) => {
+    try {
+      await deleteAdminAccount(token, adminId);
+      setFeedbackMessage("Administrador eliminado correctamente.");
+      await loadAdminData();
+    } catch (error) {
+      setFeedbackMessage(error?.response?.data?.detail || "No fue posible eliminar el administrador.");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[linear-gradient(180deg,_#f8fafc_0%,_#eef3f8_100%)] px-6 py-8">
       <div className="mx-auto max-w-7xl">
@@ -170,13 +212,15 @@ export default function AdminDashboardPage() {
         </div>
 
         {overview ? (
-          <section className="mt-8 grid gap-5 md:grid-cols-3 xl:grid-cols-6">
+          <section className="mt-8 grid gap-5 md:grid-cols-3 xl:grid-cols-8">
             {[
+              { icon: ShieldCheck, label: "Admins", value: overview.admins_count },
               { icon: Users, label: "Usuarios", value: overview.users_count },
               { icon: FolderOpen, label: "Descargas", value: overview.downloads_count },
               { icon: Database, label: "Contactos", value: overview.contacts_count },
               { icon: Settings2, label: "Recursos", value: overview.resources_count },
               { icon: FolderOpen, label: "Categorías", value: overview.categories_count },
+              { icon: Wifi, label: "Pendientes", value: overview.pending_syncs_count },
               { icon: Database, label: "Sheets", value: overview.sheets.configured ? "Lista" : "Pendiente" },
             ].map(({ icon: Icon, label, value }) => (
               <article key={label} className="rounded-[1.5rem] border border-slate-200 bg-white p-5 shadow-sm" data-testid={`admin-stat-${label.toLowerCase()}`}>
@@ -201,6 +245,8 @@ export default function AdminDashboardPage() {
         <Tabs defaultValue="recursos" className="mt-8 w-full">
           <TabsList className="h-auto flex-wrap justify-start gap-2 rounded-[1.5rem] bg-white p-2 shadow-sm">
             <TabsTrigger value="recursos" data-testid="admin-tab-resources">Recursos</TabsTrigger>
+            <TabsTrigger value="administradores" data-testid="admin-tab-admins">Administradores</TabsTrigger>
+            <TabsTrigger value="sincronizacion" data-testid="admin-tab-sync">Sincronización</TabsTrigger>
             <TabsTrigger value="categorias" data-testid="admin-tab-categories">Categorías</TabsTrigger>
             <TabsTrigger value="usuarios" data-testid="admin-tab-users">Usuarios</TabsTrigger>
             <TabsTrigger value="descargas" data-testid="admin-tab-downloads">Descargas</TabsTrigger>
@@ -312,6 +358,86 @@ export default function AdminDashboardPage() {
                   ))}
                 </div>
               </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="administradores" className="mt-6">
+            <div className="grid gap-6 xl:grid-cols-[0.85fr_1.15fr]">
+              <form onSubmit={submitAdmin} className="rounded-[2rem] border border-slate-200 bg-white p-8 shadow-sm" data-testid="admin-account-form">
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Accesos del panel</p>
+                <h2 className="mt-3 font-heading text-3xl font-semibold text-slate-900">Agregar administrador</h2>
+                <div className="mt-8 space-y-5">
+                  <div>
+                    <Label htmlFor="admin-account-username">Usuario</Label>
+                    <Input id="admin-account-username" name="username" value={adminForm.username} onChange={handleAdminChange} className="mt-3 h-12 rounded-2xl border-slate-300" data-testid="admin-account-username-input" required />
+                  </div>
+                  <div>
+                    <Label htmlFor="admin-account-password">Contraseña</Label>
+                    <Input id="admin-account-password" name="password" value={adminForm.password} onChange={handleAdminChange} className="mt-3 h-12 rounded-2xl border-slate-300" data-testid="admin-account-password-input" required />
+                  </div>
+                </div>
+                <div className="mt-8 flex justify-end">
+                  <Button type="submit" disabled={savingAdmin} className="rounded-full bg-[#1E3A8A] px-6 text-white hover:bg-[#1E40AF]" data-testid="admin-account-submit-button">
+                    {savingAdmin ? "Guardando..." : "Crear administrador"}
+                  </Button>
+                </div>
+              </form>
+
+              <div className="rounded-[2rem] border border-slate-200 bg-white p-8 shadow-sm">
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Administradores activos</p>
+                <h2 className="mt-3 font-heading text-3xl font-semibold text-slate-900">Usuarios con acceso al panel</h2>
+                <div className="mt-8 grid gap-4">
+                  {admins.map((admin) => (
+                    <article key={admin.id} className="rounded-[1.5rem] border border-slate-200 p-5" data-testid={`admin-account-card-${admin.username.toLowerCase()}`}>
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-700">{admin.source === "configured" ? "Definitivo" : admin.source === "temporary" ? "Temporal" : "Manual"}</p>
+                          <h3 className="mt-2 font-heading text-2xl font-semibold text-slate-900">{admin.username}</h3>
+                          <p className="mt-2 text-sm text-slate-600">Creado: {admin.created_at}</p>
+                        </div>
+                        {admin.username !== adminSession?.user?.username ? (
+                          <Button type="button" variant="outline" className="rounded-full border-red-300 text-red-700 hover:bg-red-50" onClick={() => removeAdmin(admin.id)} data-testid={`admin-account-delete-${admin.username.toLowerCase()}`}>
+                            Eliminar
+                          </Button>
+                        ) : null}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="sincronizacion" className="mt-6">
+            <div className="grid gap-5">
+              {syncEvents.map((event) => (
+                <article key={event.id} className="rounded-[1.75rem] border border-slate-200 bg-white p-6 shadow-sm" data-testid={`admin-sync-card-${event.id}`}>
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-700">{event.kind}</p>
+                      <h3 className="mt-2 font-heading text-2xl font-semibold text-slate-900">{event.target_label || event.target_id}</h3>
+                      <p className="mt-2 text-sm text-slate-600">Intentos: {event.attempts} / {event.max_attempts}</p>
+                    </div>
+                    <span className={`rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] ${event.status === "pending" ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`} data-testid={`admin-sync-status-${event.id}`}>
+                      {event.status}
+                    </span>
+                  </div>
+                  <p className="mt-4 text-sm text-slate-600">Acción: {event.action}</p>
+                  <p className="mt-2 text-sm text-slate-600">Actualizado: {event.updated_at}</p>
+                  {event.last_error ? (
+                    <div className="mt-4 rounded-[1.25rem] bg-red-50 p-4 text-sm text-red-700" data-testid={`admin-sync-error-${event.id}`}>
+                      {event.last_error}
+                    </div>
+                  ) : null}
+                </article>
+              ))}
+
+              {syncEvents.length === 0 ? (
+                <div className="rounded-[1.75rem] border border-dashed border-slate-300 bg-white p-10 text-center" data-testid="admin-sync-empty-state">
+                  <p className="font-heading text-2xl font-semibold text-slate-900">Todavía no hay eventos de sincronización registrados.</p>
+                  <p className="mt-3 text-sm text-slate-600">Cuando el sistema envíe usuarios, descargas o contactos a Google Sheets, verás aquí el resultado.</p>
+                </div>
+              ) : null}
             </div>
           </TabsContent>
 

@@ -71,6 +71,16 @@ export const getAdminCategories = async (token) => {
   return response.data;
 };
 
+export const getAdminAdmins = async (token) => {
+  const response = await apiClient.get("/admin/admins", authHeaders(token));
+  return response.data;
+};
+
+export const getAdminSyncEvents = async (token) => {
+  const response = await apiClient.get("/admin/sync-events", authHeaders(token));
+  return response.data;
+};
+
 export const getAdminUsers = async (token) => {
   const response = await apiClient.get("/admin/users", authHeaders(token));
   return response.data;
@@ -88,6 +98,16 @@ export const getAdminContacts = async (token) => {
 
 export const createCategory = async (token, payload) => {
   const response = await apiClient.post("/admin/categories", payload, authHeaders(token));
+  return response.data;
+};
+
+export const createAdminAccount = async (token, payload) => {
+  const response = await apiClient.post("/admin/admins", payload, authHeaders(token));
+  return response.data;
+};
+
+export const deleteAdminAccount = async (token, adminId) => {
+  const response = await apiClient.delete(`/admin/admins/${adminId}`, authHeaders(token));
   return response.data;
 };
 
