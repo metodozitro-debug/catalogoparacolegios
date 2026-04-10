@@ -5,12 +5,12 @@ import { useAuth } from "@/context/AuthContext";
 
 const navItems = [
   { to: "/", label: "Inicio", icon: Building2 },
-  { to: "/catalogo", label: "Catálogo", icon: LibraryBig },
-  { to: "/iglesias-cristianas", label: "Recursos para iglesias cristianas", icon: HandHeart },
-  { to: "/novedades", label: "Novedades", icon: CalendarDays },
+  { to: "/catalogo", label: "Para colegios", icon: LibraryBig },
+  { to: "/iglesias-cristianas", label: "Para iglesias cristianas", icon: HandHeart },
+  { href: "https://www.yenniferortiz.com", label: "Qué es Método Zitro?", icon: Building2, external: true },
   { to: "/donaciones", label: "Donaciones", icon: HandHeart },
-  { href: "https://www.yenniferortiz.com", label: "Qué es Método Zitro", icon: Building2, external: true },
   { to: "/contacto", label: "Contacto", icon: Mail },
+  { to: "/novedades", label: "Novedades", icon: CalendarDays },
 ];
 
 export const PortalLayout = ({ children }) => {

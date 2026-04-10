@@ -51,3 +51,5 @@ RECURSOS PARA INSTITUCIONES EDUCATIVAS
 - Se reemplazó el administrador temporal por administradores definitivos: ALEX, PABLO y ADMIN.
 - El panel ahora permite crear y eliminar administradores desde la interfaz.
 - La sincronización con Google Sheets ahora reintenta hasta 5 veces y registra eventos visibles en la pestaña de sincronización.
+
+- Se actualizó el orden del menú principal y se renombraron las pestañas a: Inicio, Para colegios, Para iglesias cristianas, Qué es Método Zitro?, Donaciones, Contacto y Novedades.
