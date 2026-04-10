@@ -4,8 +4,10 @@ import { ArrowDownToLine, FileSpreadsheet, FileText, MonitorPlay, Shapes } from 
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { getDownloadUrl } from "@/lib/api";
+import { downloadProtectedResource } from "@/lib/api";
 import { buildDonationMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
+import { useAuth } from "@/context/AuthContext";
+import { UserAccessDialog } from "@/components/UserAccessDialog";
 
 const formatIcons = {
   DOCX: FileText,
@@ -15,21 +17,47 @@ const formatIcons = {
 };
 
 export const ResourceCard = ({ resource, compact = false }) => {
+  const { userSession, logoutUser } = useAuth();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isAccessDialogOpen, setIsAccessDialogOpen] = useState(false);
   const [downloadStarted, setDownloadStarted] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+  const [isDownloading, setIsDownloading] = useState(false);
   const Icon = formatIcons[resource.format] || FileText;
 
-  const handleContinueDownload = () => {
-    const anchor = document.createElement("a");
-    anchor.href = getDownloadUrl(resource.slug);
-    anchor.target = "_blank";
-    anchor.rel = "noopener noreferrer";
-    anchor.download = "";
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    setDownloadStarted(true);
-    setIsDialogOpen(false);
+  const openAccessFlow = () => {
+    setDownloadError("");
+    if (userSession?.token) {
+      setIsDialogOpen(true);
+      return;
+    }
+    setIsAccessDialogOpen(true);
+  };
+
+  const handleContinueDownload = async () => {
+    if (!userSession?.token) {
+      setIsDialogOpen(false);
+      setIsAccessDialogOpen(true);
+      return;
+    }
+
+    setIsDownloading(true);
+    setDownloadError("");
+    try {
+      await downloadProtectedResource(resource.slug, userSession.token);
+      setDownloadStarted(true);
+      setIsDialogOpen(false);
+    } catch (error) {
+      const detail = error?.response?.data?.detail;
+      if (typeof detail === "string" && detail.includes("iniciar sesión")) {
+        logoutUser();
+        setIsDialogOpen(false);
+        setIsAccessDialogOpen(true);
+      }
+      setDownloadError(detail || "No fue posible iniciar la descarga.");
+    } finally {
+      setIsDownloading(false);
+    }
   };
 
   const donationMessage = buildDonationMessage({
@@ -89,14 +117,26 @@ export const ResourceCard = ({ resource, compact = false }) => {
                 ) : null}
               </div>
 
-              <Button className="rounded-full bg-[#1E3A8A] px-4 text-white hover:bg-[#1E40AF]" data-testid={`resource-download-${resource.slug}`} onClick={() => setIsDialogOpen(true)}>
+              <Button className="rounded-full bg-[#1E3A8A] px-4 text-white hover:bg-[#1E40AF]" data-testid={`resource-download-${resource.slug}`} onClick={openAccessFlow}>
                 Descargar
                 <ArrowDownToLine className="h-4 w-4" />
               </Button>
             </div>
+
+            {downloadError ? (
+              <div className="mt-4 rounded-[1.25rem] bg-red-50 p-4 text-sm text-red-700" data-testid={`resource-download-error-${resource.slug}`}>
+                {downloadError}
+              </div>
+            ) : null}
           </CardContent>
         </Card>
       </motion.div>
+
+      <UserAccessDialog
+        open={isAccessDialogOpen}
+        onOpenChange={setIsAccessDialogOpen}
+        onAuthenticated={() => setIsDialogOpen(true)}
+      />
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-w-xl rounded-[1.75rem] border-slate-200 bg-white p-8">
@@ -119,8 +159,8 @@ export const ResourceCard = ({ resource, compact = false }) => {
                 Apoyar por WhatsApp
               </a>
             </Button>
-            <Button className="rounded-full bg-[#1E3A8A] px-6 text-white hover:bg-[#1E40AF]" onClick={handleContinueDownload} data-testid={`download-dialog-continue-${resource.slug}`}>
-              Continuar descarga
+            <Button className="rounded-full bg-[#1E3A8A] px-6 text-white hover:bg-[#1E40AF]" onClick={handleContinueDownload} disabled={isDownloading} data-testid={`download-dialog-continue-${resource.slug}`}>
+              {isDownloading ? "Preparando..." : "Continuar descarga"}
             </Button>
           </DialogFooter>
         </DialogContent>

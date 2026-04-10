@@ -1,46 +1,72 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Query
-from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse
-from motor.motor_asyncio import AsyncIOMotorClient
-import os
-import logging
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict, EmailStr
-from typing import List, Literal
-import uuid
-from datetime import datetime, timezone
-from urllib.parse import quote
+from typing import List, Literal, Optional
 from unicodedata import normalize
+from urllib.parse import quote
+import logging
+import os
+import re
+import shutil
+import uuid
 
-from catalog_data import PORTAL_OVERVIEW, RESOURCES
+import jwt
+from dotenv import load_dotenv
+from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from motor.motor_asyncio import AsyncIOMotorClient
+from passlib.context import CryptContext
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from starlette.middleware.cors import CORSMiddleware
+
+from catalog_data import IMPLEMENTATION_STEPS, NEWS_EVENTS, PORTAL_OVERVIEW, RESOURCES, SECTIONS, SPOTLIGHT_SECTIONS
 
 
 ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+UPLOAD_DIR = ROOT_DIR / "uploads"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+load_dotenv(ROOT_DIR / ".env")
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
+mongo_url = os.environ["MONGO_URL"]
+db_name = os.environ["DB_NAME"]
+jwt_secret = os.environ["JWT_SECRET"]
+temp_admin_username = os.environ["TEMP_ADMIN_USERNAME"]
+temp_admin_password = os.environ["TEMP_ADMIN_PASSWORD"]
+
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
-
-# Create the main app without a prefix
+db = client[db_name]
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
+security = HTTPBearer(auto_error=False)
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+JWT_ALGORITHM = "HS256"
+USER_ROLE = "user"
+ADMIN_ROLE = "admin"
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+logger = logging.getLogger(__name__)
 
 
-# Define Models
 class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+    model_config = ConfigDict(extra="ignore")
+
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     client_name: str
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+
 class StatusCheckCreate(BaseModel):
     client_name: str
+
+
+class CategoryItem(BaseModel):
+    id: str
+    key: str
+    label: str
+    profile: str
+    description: str
+    resource_count: int
 
 
 class ResourceItem(BaseModel):
@@ -56,6 +82,7 @@ class ResourceItem(BaseModel):
     format: str
     file_size: str
     featured: bool
+    has_custom_file: bool = False
 
 
 class StatItem(BaseModel):
@@ -126,7 +153,352 @@ class ContactRequestResponse(BaseModel):
     status: Literal["received"]
     created_at: datetime
 
-# Add your routes to the router instead of directly to app
+
+class UserRegisterRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    email: EmailStr
+    institution: str = Field(min_length=2, max_length=160)
+    phone: str = Field(min_length=7, max_length=30)
+
+
+class UserLoginRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=7, max_length=30)
+
+
+class AdminLoginRequest(BaseModel):
+    username: str = Field(min_length=3, max_length=80)
+    password: str = Field(min_length=6, max_length=120)
+
+
+class SessionUser(BaseModel):
+    id: str
+    role: str
+    name: str
+    email: Optional[EmailStr] = None
+    institution: Optional[str] = None
+    phone: Optional[str] = None
+    username: Optional[str] = None
+
+
+class AuthResponse(BaseModel):
+    token: str
+    user: SessionUser
+
+
+class SheetStatus(BaseModel):
+    configured: bool
+    message: str
+
+
+class AdminOverviewResponse(BaseModel):
+    users_count: int
+    downloads_count: int
+    contacts_count: int
+    resources_count: int
+    categories_count: int
+    sheets: SheetStatus
+
+
+class DownloadRecord(BaseModel):
+    id: str
+    downloaded_at: str
+    user_id: str
+    name: str
+    email: str
+    institution: str
+    phone: str
+    resource_id: str
+    resource_title: str
+    category: str
+    file_name: str
+    file_url: str
+
+
+class UserRecord(BaseModel):
+    id: str
+    created_at: str
+    name: str
+    email: str
+    institution: str
+    phone: str
+    role: str
+    status: str
+    last_login_at: Optional[str] = None
+
+
+class ContactRecord(BaseModel):
+    id: str
+    created_at: str
+    name: str
+    institution: str
+    email: str
+    profile: str
+    interest_area: str
+    message: str
+    status: str
+
+
+class CategoryCreateRequest(BaseModel):
+    label: str = Field(min_length=2, max_length=120)
+    profile: str = Field(min_length=2, max_length=120)
+    description: str = Field(min_length=10, max_length=500)
+
+
+def now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def iso_now() -> str:
+    return now_utc().isoformat()
+
+
+def normalize_key(value: str) -> str:
+    normalized = normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
+    normalized = re.sub(r"[^a-zA-Z0-9]+", "-", normalized).strip("-")
+    return normalized.lower()
+
+
+def hash_password(password: str) -> str:
+    return pwd_context.hash(password)
+
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    return pwd_context.verify(plain_password, hashed_password)
+
+
+def create_access_token(subject_id: str, role: str, name: str) -> str:
+    payload = {
+        "sub": subject_id,
+        "role": role,
+        "name": name,
+        "exp": now_utc() + timedelta(days=7),
+    }
+    return jwt.encode(payload, jwt_secret, algorithm=JWT_ALGORITHM)
+
+
+def decode_access_token(token: str) -> dict:
+    try:
+        return jwt.decode(token, jwt_secret, algorithms=[JWT_ALGORITHM])
+    except jwt.InvalidTokenError as error:
+        raise HTTPException(status_code=401, detail="Sesión inválida") from error
+
+
+def get_sheet_status() -> SheetStatus:
+    configured = all(
+        os.environ.get(key)
+        for key in ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_SPREADSHEET_ID"]
+    )
+    if configured:
+        return SheetStatus(configured=True, message="Credenciales listas para activar la sincronización.")
+    return SheetStatus(configured=False, message="Pendiente de Google Client ID, Client Secret y Spreadsheet ID.")
+
+
+async def maybe_sync_sheet(_: str, __: dict) -> None:
+    return None
+
+
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> SessionUser:
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="Debes iniciar sesión para continuar")
+
+    payload = decode_access_token(credentials.credentials)
+    role = payload.get("role")
+    subject_id = payload.get("sub")
+    collection = db.admins if role == ADMIN_ROLE else db.users
+    doc = await collection.find_one({"id": subject_id}, {"_id": 0})
+    if doc is None:
+        raise HTTPException(status_code=401, detail="La sesión ya no es válida")
+
+    if role == ADMIN_ROLE:
+        return SessionUser(id=doc["id"], role=role, name=doc["name"], username=doc["username"])
+
+    return SessionUser(
+        id=doc["id"],
+        role=role,
+        name=doc["name"],
+        email=doc["email"],
+        institution=doc["institution"],
+        phone=doc["phone"],
+    )
+
+
+async def get_current_admin(current_user: SessionUser = Depends(get_current_user)) -> SessionUser:
+    if current_user.role != ADMIN_ROLE:
+        raise HTTPException(status_code=403, detail="Acceso solo para administradores")
+    return current_user
+
+
+def format_file_size_from_bytes(size_in_bytes: int) -> str:
+    if size_in_bytes < 1024:
+        return f"{size_in_bytes} B"
+    size_in_mb = size_in_bytes / (1024 * 1024)
+    return f"{size_in_mb:.1f} MB"
+
+
+def build_category_seed() -> List[dict]:
+    return [
+        {
+            "id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"category::{section['key']}")),
+            "key": section["key"],
+            "label": section["label"],
+            "profile": section["profile"],
+            "description": section["description"],
+            "resource_count": len(section["resources"]),
+            "created_at": iso_now(),
+            "updated_at": iso_now(),
+        }
+        for section in SECTIONS
+    ]
+
+
+def build_resource_seed() -> List[dict]:
+    seeded_resources = []
+    for resource in RESOURCES:
+        resource_copy = {**resource}
+        resource_copy["file_path"] = None
+        resource_copy["file_name"] = None
+        resource_copy["created_at"] = iso_now()
+        resource_copy["updated_at"] = iso_now()
+        seeded_resources.append(resource_copy)
+    return seeded_resources
+
+
+async def ensure_seed_data() -> None:
+    if await db.categories.count_documents({}) == 0:
+        await db.categories.insert_many(build_category_seed())
+
+    if await db.resources.count_documents({}) == 0:
+        await db.resources.insert_many(build_resource_seed())
+
+    existing_admin = await db.admins.find_one({"username": temp_admin_username}, {"_id": 0})
+    if existing_admin is None:
+        await db.admins.insert_one(
+            {
+                "id": str(uuid.uuid4()),
+                "username": temp_admin_username,
+                "name": "Administrador Temporal",
+                "password_hash": hash_password(temp_admin_password),
+                "created_at": iso_now(),
+            }
+        )
+
+
+async def get_categories() -> List[dict]:
+    categories = await db.categories.find({}, {"_id": 0}).sort("label", 1).to_list(500)
+    return categories
+
+
+async def get_resources_from_db() -> List[dict]:
+    return await db.resources.find({}, {"_id": 0}).sort("title", 1).to_list(2000)
+
+
+def to_resource_response(doc: dict) -> ResourceItem:
+    return ResourceItem(
+        id=doc["id"],
+        title=doc["title"],
+        slug=doc["slug"],
+        description=doc["description"],
+        audience_key=doc["audience_key"],
+        audience_label=doc["audience_label"],
+        profile_label=doc["profile_label"],
+        area_label=doc["area_label"],
+        resource_type=doc["resource_type"],
+        format=doc["format"],
+        file_size=doc["file_size"],
+        featured=bool(doc.get("featured", False)),
+        has_custom_file=bool(doc.get("file_path")),
+    )
+
+
+async def build_portal_overview() -> PortalOverviewResponse:
+    categories = await get_categories()
+    resources = await get_resources_from_db()
+    profiles = [
+        ProfileItem(
+            key=item["key"],
+            label=item["label"],
+            profile=item["profile"],
+            description=item["description"],
+            resource_count=sum(1 for resource in resources if resource["audience_key"] == item["key"]),
+        )
+        for item in categories
+    ]
+    featured_resources = [to_resource_response(resource) for resource in resources if resource.get("featured")][:8]
+    profile_count = len([item for item in categories if item["key"] != "transversal"]) or len(categories)
+
+    return PortalOverviewResponse(
+        hero=HeroItem(**PORTAL_OVERVIEW["hero"]),
+        stats=[
+            StatItem(label="Áreas", value=str(len(categories))),
+            StatItem(label="Recursos", value=f"{len(resources)}+"),
+            StatItem(label="Perfiles", value=str(profile_count)),
+        ],
+        profiles=profiles,
+        spotlights=[SpotlightItem(**item) for item in SPOTLIGHT_SECTIONS],
+        implementation_steps=[StepItem(**item) for item in IMPLEMENTATION_STEPS],
+        news_events=[NewsEventItem(**item) for item in NEWS_EVENTS],
+        featured_resources=featured_resources,
+    )
+
+
+async def append_download_log(current_user: SessionUser, resource_doc: dict, file_name: str, file_url: str) -> None:
+    log_doc = {
+        "id": str(uuid.uuid4()),
+        "downloaded_at": iso_now(),
+        "user_id": current_user.id,
+        "name": current_user.name,
+        "email": current_user.email or "",
+        "institution": current_user.institution or "",
+        "phone": current_user.phone or "",
+        "resource_id": resource_doc["id"],
+        "resource_title": resource_doc["title"],
+        "category": resource_doc["area_label"],
+        "file_name": file_name,
+        "file_url": file_url,
+    }
+    await db.downloads.insert_one(log_doc)
+    await maybe_sync_sheet("downloads", log_doc)
+
+
+def generated_markdown_for_resource(resource_doc: dict) -> str:
+    return "\n".join(
+        [
+            f"# {resource_doc['title']}",
+            "",
+            f"Perfil: {resource_doc['profile_label']}",
+            f"Área: {resource_doc['area_label']}",
+            f"Tipo: {resource_doc['resource_type']}",
+            "",
+            resource_doc["description"],
+            "",
+            "Contenido sugerido:",
+            "- Objetivo pedagógico o institucional",
+            "- Recomendaciones de aplicación",
+            "- Indicadores de seguimiento",
+            "- Observaciones y próximos pasos",
+        ]
+    )
+
+
+def build_download_headers(file_name: str) -> dict:
+    raw_title = file_name.replace("/", "-").strip()
+    ascii_title = normalize("NFKD", raw_title).encode("ascii", "ignore").decode("ascii")
+    safe_filename = ascii_title or "recurso"
+    utf8_filename = quote(raw_title)
+    return {"Content-Disposition": f"attachment; filename=\"{safe_filename}\"; filename*=UTF-8''{utf8_filename}"}
+
+
+async def save_uploaded_file(file: UploadFile, resource_slug: str) -> tuple[str, str, str]:
+    extension = Path(file.filename or "archivo.bin").suffix or ".bin"
+    stored_name = f"{resource_slug}-{uuid.uuid4().hex}{extension}"
+    output_path = UPLOAD_DIR / stored_name
+    with output_path.open("wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    size = output_path.stat().st_size
+    return str(output_path), file.filename or stored_name, format_file_size_from_bytes(size)
+
+
 @api_router.get("/")
 async def root():
     return {"message": "Portal educativo activo"}
@@ -134,7 +506,7 @@ async def root():
 
 @api_router.get("/portal", response_model=PortalOverviewResponse)
 async def get_portal_overview():
-    return PORTAL_OVERVIEW
+    return await build_portal_overview()
 
 
 @api_router.get("/resources", response_model=List[ResourceItem])
@@ -144,7 +516,7 @@ async def get_resources(
     search: str | None = Query(default=None),
     featured_only: bool = Query(default=False),
 ):
-    items = RESOURCES
+    items = await get_resources_from_db()
 
     if audience and audience != "todos":
         items = [item for item in items if item["audience_key"] == audience]
@@ -153,7 +525,7 @@ async def get_resources(
         items = [item for item in items if item["format"].lower() == format_type.lower()]
 
     if featured_only:
-        items = [item for item in items if item["featured"]]
+        items = [item for item in items if item.get("featured")]
 
     if search:
         search_text = search.lower().strip()
@@ -163,48 +535,121 @@ async def get_resources(
             if search_text in item["title"].lower()
             or search_text in item["description"].lower()
             or search_text in item["profile_label"].lower()
+            or search_text in item["area_label"].lower()
         ]
 
-    return items
+    return [to_resource_response(item) for item in items]
+
+
+@api_router.get("/categories", response_model=List[CategoryItem])
+async def public_categories():
+    categories = await get_categories()
+    return [CategoryItem(**item) for item in categories]
+
+
+@api_router.post("/auth/register", response_model=AuthResponse)
+async def register_user(payload: UserRegisterRequest):
+    email = payload.email.lower().strip()
+    existing_user = await db.users.find_one({"email": email}, {"_id": 0})
+    if existing_user is not None:
+        raise HTTPException(status_code=400, detail="Ya existe un usuario con ese correo")
+
+    created_at = iso_now()
+    user_doc = {
+        "id": str(uuid.uuid4()),
+        "created_at": created_at,
+        "name": payload.name,
+        "email": email,
+        "institution": payload.institution,
+        "phone": payload.phone,
+        "password_hash": hash_password(payload.phone),
+        "role": USER_ROLE,
+        "status": "active",
+        "last_login_at": created_at,
+    }
+    await db.users.insert_one(user_doc)
+    await maybe_sync_sheet("users", user_doc)
+
+    session_user = SessionUser(
+        id=user_doc["id"],
+        role=USER_ROLE,
+        name=user_doc["name"],
+        email=user_doc["email"],
+        institution=user_doc["institution"],
+        phone=user_doc["phone"],
+    )
+    token = create_access_token(user_doc["id"], USER_ROLE, user_doc["name"])
+    return AuthResponse(token=token, user=session_user)
+
+
+@api_router.post("/auth/login", response_model=AuthResponse)
+async def login_user(payload: UserLoginRequest):
+    email = payload.email.lower().strip()
+    user_doc = await db.users.find_one({"email": email}, {"_id": 0})
+    if user_doc is None or not verify_password(payload.password, user_doc["password_hash"]):
+        raise HTTPException(status_code=401, detail="Usuario o contraseña incorrectos")
+
+    last_login_at = iso_now()
+    await db.users.update_one({"id": user_doc["id"]}, {"$set": {"last_login_at": last_login_at}})
+    user_doc["last_login_at"] = last_login_at
+
+    session_user = SessionUser(
+        id=user_doc["id"],
+        role=USER_ROLE,
+        name=user_doc["name"],
+        email=user_doc["email"],
+        institution=user_doc["institution"],
+        phone=user_doc["phone"],
+    )
+    token = create_access_token(user_doc["id"], USER_ROLE, user_doc["name"])
+    return AuthResponse(token=token, user=session_user)
+
+
+@api_router.post("/auth/admin/login", response_model=AuthResponse)
+async def login_admin(payload: AdminLoginRequest):
+    username = payload.username.strip()
+    admin_doc = await db.admins.find_one({"username": username}, {"_id": 0})
+    if admin_doc is None or not verify_password(payload.password, admin_doc["password_hash"]):
+        raise HTTPException(status_code=401, detail="Credenciales de administrador incorrectas")
+
+    session_user = SessionUser(id=admin_doc["id"], role=ADMIN_ROLE, name=admin_doc["name"], username=admin_doc["username"])
+    token = create_access_token(admin_doc["id"], ADMIN_ROLE, admin_doc["name"])
+    return AuthResponse(token=token, user=session_user)
+
+
+@api_router.get("/auth/me", response_model=SessionUser)
+async def read_current_user(current_user: SessionUser = Depends(get_current_user)):
+    return current_user
 
 
 @api_router.get("/resources/{resource_slug}/download")
-async def download_resource(resource_slug: str):
-    resource = next((item for item in RESOURCES if item["slug"] == resource_slug), None)
+async def download_resource(resource_slug: str, current_user: SessionUser = Depends(get_current_user)):
+    resource = await db.resources.find_one({"slug": resource_slug}, {"_id": 0})
     if resource is None:
         raise HTTPException(status_code=404, detail="Recurso no encontrado")
 
-    content = "\n".join(
-        [
-            f"# {resource['title']}",
-            "",
-            f"Perfil: {resource['profile_label']}",
-            f"Área: {resource['area_label']}",
-            f"Tipo: {resource['resource_type']}",
-            "",
-            resource["description"],
-            "",
-            "Contenido sugerido:",
-            "- Objetivo pedagógico o institucional",
-            "- Recomendaciones de aplicación",
-            "- Indicadores de seguimiento",
-            "- Observaciones y próximos pasos",
-        ]
+    if current_user.role != USER_ROLE:
+        raise HTTPException(status_code=403, detail="Solo los usuarios registrados pueden descargar recursos")
+
+    file_url = f"/api/resources/{resource_slug}/download"
+    if resource.get("file_path") and Path(resource["file_path"]).exists():
+        file_name = resource.get("file_name") or Path(resource["file_path"]).name
+        await append_download_log(current_user, resource, file_name, file_url)
+        return FileResponse(path=resource["file_path"], filename=file_name, media_type="application/octet-stream")
+
+    file_name = f"{resource['title']}.md"
+    await append_download_log(current_user, resource, file_name, file_url)
+    return PlainTextResponse(
+        content=generated_markdown_for_resource(resource),
+        headers=build_download_headers(file_name),
+        media_type="text/markdown",
     )
-    raw_title = resource["title"].replace("/", "-").strip()
-    ascii_title = normalize("NFKD", raw_title).encode("ascii", "ignore").decode("ascii")
-    safe_filename = f"{ascii_title.lower().replace(' ', '-')}".replace("--", "-") + ".md"
-    utf8_filename = quote(f"{raw_title}.md")
-    headers = {
-        "Content-Disposition": f"attachment; filename=\"{safe_filename}\"; filename*=UTF-8''{utf8_filename}"
-    }
-    return PlainTextResponse(content=content, headers=headers, media_type="text/markdown")
 
 
 @api_router.post("/contact", response_model=ContactRequestResponse)
 async def create_contact_request(payload: ContactRequestCreate):
     request_id = str(uuid.uuid4())
-    created_at = datetime.now(timezone.utc)
+    created_at = now_utc()
     contact_request = ContactRequestResponse(
         id=request_id,
         name=payload.name,
@@ -219,50 +664,194 @@ async def create_contact_request(payload: ContactRequestCreate):
     doc = contact_request.model_dump()
     doc["created_at"] = created_at.isoformat()
     await db.contact_requests.insert_one(doc)
+    await maybe_sync_sheet("contacts", doc)
     return contact_request
+
+
+@api_router.get("/admin/overview", response_model=AdminOverviewResponse)
+async def admin_overview(_: SessionUser = Depends(get_current_admin)):
+    return AdminOverviewResponse(
+        users_count=await db.users.count_documents({}),
+        downloads_count=await db.downloads.count_documents({}),
+        contacts_count=await db.contact_requests.count_documents({}),
+        resources_count=await db.resources.count_documents({}),
+        categories_count=await db.categories.count_documents({}),
+        sheets=get_sheet_status(),
+    )
+
+
+@api_router.get("/admin/resources", response_model=List[ResourceItem])
+async def admin_resources(_: SessionUser = Depends(get_current_admin)):
+    return [to_resource_response(item) for item in await get_resources_from_db()]
+
+
+@api_router.get("/admin/categories", response_model=List[CategoryItem])
+async def admin_categories(_: SessionUser = Depends(get_current_admin)):
+    categories = await get_categories()
+    return [CategoryItem(**item) for item in categories]
+
+
+@api_router.get("/admin/users", response_model=List[UserRecord])
+async def admin_users(_: SessionUser = Depends(get_current_admin)):
+    users = await db.users.find({}, {"_id": 0, "password_hash": 0}).sort("created_at", -1).to_list(1000)
+    return [UserRecord(**user) for user in users]
+
+
+@api_router.get("/admin/downloads", response_model=List[DownloadRecord])
+async def admin_downloads(_: SessionUser = Depends(get_current_admin)):
+    downloads = await db.downloads.find({}, {"_id": 0}).sort("downloaded_at", -1).to_list(1000)
+    return [DownloadRecord(**item) for item in downloads]
+
+
+@api_router.get("/admin/contacts", response_model=List[ContactRecord])
+async def admin_contacts(_: SessionUser = Depends(get_current_admin)):
+    contacts = await db.contact_requests.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return [ContactRecord(**item) for item in contacts]
+
+
+@api_router.post("/admin/categories", response_model=CategoryItem)
+async def create_category(payload: CategoryCreateRequest, _: SessionUser = Depends(get_current_admin)):
+    key = normalize_key(payload.label)
+    existing = await db.categories.find_one({"key": key}, {"_id": 0})
+    if existing is not None:
+        raise HTTPException(status_code=400, detail="Ya existe una categoría con ese nombre")
+
+    category_doc = {
+        "id": str(uuid.uuid4()),
+        "key": key,
+        "label": payload.label,
+        "profile": payload.profile,
+        "description": payload.description,
+        "resource_count": 0,
+        "created_at": iso_now(),
+        "updated_at": iso_now(),
+    }
+    await db.categories.insert_one(category_doc)
+    return CategoryItem(**category_doc)
+
+
+async def upsert_resource_document(
+    title: str,
+    description: str,
+    category_key: str,
+    resource_type: str,
+    format_value: str,
+    featured: bool,
+    file: Optional[UploadFile],
+    resource_id: Optional[str] = None,
+) -> ResourceItem:
+    category = await db.categories.find_one({"key": category_key}, {"_id": 0})
+    if category is None:
+        raise HTTPException(status_code=404, detail="Categoría no encontrada")
+
+    existing_doc = None
+    if resource_id:
+        existing_doc = await db.resources.find_one({"id": resource_id}, {"_id": 0})
+        if existing_doc is None:
+            raise HTTPException(status_code=404, detail="Recurso no encontrado")
+
+    slug = existing_doc["slug"] if existing_doc else normalize_key(title)
+    file_path = existing_doc.get("file_path") if existing_doc else None
+    file_name = existing_doc.get("file_name") if existing_doc else None
+    file_size = existing_doc.get("file_size", "1.0 MB") if existing_doc else "1.0 MB"
+
+    if file is not None and file.filename:
+        if file_path and Path(file_path).exists():
+            Path(file_path).unlink(missing_ok=True)
+        file_path, file_name, file_size = await save_uploaded_file(file, slug)
+
+    resource_doc = {
+        "id": existing_doc["id"] if existing_doc else str(uuid.uuid4()),
+        "title": title,
+        "slug": slug,
+        "description": description,
+        "audience_key": category["key"],
+        "audience_label": category["label"],
+        "profile_label": category["profile"],
+        "area_label": category["label"],
+        "resource_type": resource_type,
+        "format": format_value.upper(),
+        "file_size": file_size,
+        "featured": featured,
+        "file_path": file_path,
+        "file_name": file_name,
+        "created_at": existing_doc.get("created_at") if existing_doc else iso_now(),
+        "updated_at": iso_now(),
+    }
+
+    if existing_doc:
+        await db.resources.update_one({"id": resource_id}, {"$set": resource_doc})
+    else:
+        await db.resources.insert_one(resource_doc)
+
+    resource_count = await db.resources.count_documents({"audience_key": category["key"]})
+    await db.categories.update_one({"key": category["key"]}, {"$set": {"resource_count": resource_count, "updated_at": iso_now()}})
+    return to_resource_response(resource_doc)
+
+
+@api_router.post("/admin/resources", response_model=ResourceItem)
+async def create_resource(
+    title: str = Form(...),
+    description: str = Form(...),
+    category_key: str = Form(...),
+    resource_type: str = Form(...),
+    format_value: str = Form(...),
+    featured: bool = Form(False),
+    file: Optional[UploadFile] = File(default=None),
+    _: SessionUser = Depends(get_current_admin),
+):
+    return await upsert_resource_document(title, description, category_key, resource_type, format_value, featured, file)
+
+
+@api_router.put("/admin/resources/{resource_id}", response_model=ResourceItem)
+async def update_resource(
+    resource_id: str,
+    title: str = Form(...),
+    description: str = Form(...),
+    category_key: str = Form(...),
+    resource_type: str = Form(...),
+    format_value: str = Form(...),
+    featured: bool = Form(False),
+    file: Optional[UploadFile] = File(default=None),
+    _: SessionUser = Depends(get_current_admin),
+):
+    return await upsert_resource_document(title, description, category_key, resource_type, format_value, featured, file, resource_id)
+
 
 @api_router.post("/status", response_model=StatusCheck)
 async def create_status_check(input: StatusCheckCreate):
     status_dict = input.model_dump()
     status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
     doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
+    doc["timestamp"] = doc["timestamp"].isoformat()
+    await db.status_checks.insert_one(doc)
     return status_obj
+
 
 @api_router.get("/status", response_model=List[StatusCheck])
 async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
     status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
     for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
+        if isinstance(check["timestamp"], str):
+            check["timestamp"] = datetime.fromisoformat(check["timestamp"])
     return status_checks
 
-# Include the router in the main app
-app.include_router(api_router)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+@app.on_event("startup")
+async def startup_tasks():
+    await ensure_seed_data()
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
     client.close()
+
+
+app.include_router(api_router)
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)

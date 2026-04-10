@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { Building2, CalendarDays, HandHeart, LibraryBig, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/context/AuthContext";
 
 const navItems = [
   { to: "/", label: "Inicio", icon: Building2 },
@@ -11,6 +12,8 @@ const navItems = [
 ];
 
 export const PortalLayout = ({ children }) => {
+  const { userSession, logoutUser } = useAuth();
+
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(30,58,138,0.08),_transparent_28%),linear-gradient(180deg,_#f8fafc_0%,_#eef3f8_52%,_#f8fafc_100%)] text-slate-900">
       <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/80 backdrop-blur-xl">
@@ -20,8 +23,8 @@ export const PortalLayout = ({ children }) => {
             className="flex items-center gap-3"
             data-testid="site-logo-link"
           >
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1E3A8A] text-white shadow-lg shadow-blue-900/20">
-              <Building2 className="h-5 w-5" />
+            <div className="flex h-14 w-20 items-center justify-center rounded-2xl bg-white p-2 shadow-lg shadow-blue-900/10 ring-1 ring-slate-200">
+              <img src="/zitro-logo.png" alt="Logo Zitro" className="max-h-full w-full object-contain" data-testid="site-logo-image" />
             </div>
             <div>
               <p className="font-heading text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">
@@ -53,13 +56,29 @@ export const PortalLayout = ({ children }) => {
             ))}
           </nav>
 
-          <Button
-            asChild
-            className="rounded-full bg-[#1E3A8A] px-5 text-white hover:bg-[#1E40AF]"
-            data-testid="header-contact-button"
-          >
-            <NavLink to="/contacto">Solicitar información</NavLink>
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            {userSession?.user ? (
+              <div className="flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm text-white" data-testid="header-user-session">
+                <Building2 className="h-4 w-4" />
+                <span>{userSession.user.name}</span>
+                <button type="button" onClick={logoutUser} className="rounded-full bg-white/10 px-3 py-1 text-xs hover:bg-white/20" data-testid="header-logout-button">
+                  Cerrar sesión
+                </button>
+              </div>
+            ) : null}
+
+            <Button asChild variant="outline" className="rounded-full border-slate-300 px-5 text-slate-700 hover:bg-slate-100" data-testid="header-admin-button">
+              <NavLink to="/admin/login">Admin</NavLink>
+            </Button>
+
+            <Button
+              asChild
+              className="rounded-full bg-[#1E3A8A] px-5 text-white hover:bg-[#1E40AF]"
+              data-testid="header-contact-button"
+            >
+              <NavLink to="/contacto">Solicitar información</NavLink>
+            </Button>
+          </div>
         </div>
       </header>
 
