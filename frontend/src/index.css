@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Outfit:wght@400;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Outfit:wght@400;600;700&display=swap");
 
 @tailwind base;
 @tailwind components;
@@ -86,6 +86,10 @@ code {
 @layer components {
     .font-heading {
         font-family: "Outfit", sans-serif;
+    }
+
+    .font-condensed {
+        font-family: "Barlow Condensed", sans-serif;
     }
 }
 

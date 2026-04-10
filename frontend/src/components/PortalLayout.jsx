@@ -63,17 +63,17 @@ export const PortalLayout = ({ children }) => {
           <div className="flex flex-wrap items-start justify-between gap-6">
             <NavLink
               to="/"
-              className="flex items-center gap-4"
+              className="flex items-center gap-5"
               data-testid="site-logo-link"
             >
-              <div className="flex h-20 w-24 items-center justify-center rounded-[2rem] bg-white p-3 shadow-[0_18px_45px_rgba(15,23,42,0.08)] ring-1 ring-slate-200">
+              <div className="flex h-24 w-28 items-center justify-center rounded-[2rem] bg-white p-3 shadow-[0_20px_48px_rgba(15,23,42,0.08)] ring-1 ring-slate-200">
                 <img src="/zitro-logo.png" alt="Logo Zitro" className="max-h-full w-full object-contain" data-testid="site-logo-image" />
               </div>
-              <div>
-                <p className="font-heading text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">
+              <div className="flex flex-col justify-center">
+                <p className="font-condensed text-2xl font-medium uppercase tracking-[0.24em] text-slate-500 sm:text-3xl">
                   Área educativa
                 </p>
-                <p className="mt-1 font-heading text-3xl font-semibold text-slate-900 sm:text-4xl">
+                <p className="font-condensed text-[4.2rem] font-semibold uppercase leading-[0.9] tracking-[-0.04em] text-slate-950 sm:text-[5rem] lg:text-[5.6rem]">
                   Portal institucional
                 </p>
               </div>
