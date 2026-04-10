@@ -1,13 +1,40 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Search } from "lucide-react";
+import { Image as ImageIcon, Search, Users } from "lucide-react";
 import { ResourceCard } from "@/components/ResourceCard";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getResources } from "@/lib/api";
 
-const resourceBanner = "https://static.prod-images.emergentagent.com/jobs/8b456a58-36c4-490e-b25d-9fbe4636f6a2/images/0a529f55558783fb1abfbadfaa87bf23e4da87ab22903a5ed4891282a440c7cd.png";
+const schoolImages = {
+  hero: "https://customer-assets.emergentagent.com/job_recursos-edu/artifacts/qa18auv6_image.png",
+  meeting: "https://customer-assets.emergentagent.com/job_recursos-edu/artifacts/r30ooi9q_image.png",
+  team: "https://customer-assets.emergentagent.com/job_recursos-edu/artifacts/r6pdgyzm_image.png",
+  workshop: "https://customer-assets.emergentagent.com/job_recursos-edu/artifacts/w7lsw3vu_image.png",
+  classroom: "https://customer-assets.emergentagent.com/job_recursos-edu/artifacts/i3plnh00_image.png",
+};
+
+const imageHighlights = [
+  {
+    title: "Acompañamiento pedagógico en equipo",
+    description: "Reuniones, formación y planeación institucional para fortalecer procesos dentro del colegio.",
+    image: schoolImages.meeting,
+    testId: "catalog-highlight-meeting",
+  },
+  {
+    title: "Trabajo directo con estudiantes",
+    description: "Experiencias guiadas, talleres y actividades que conectan aprendizaje, emoción y convivencia.",
+    image: schoolImages.workshop,
+    testId: "catalog-highlight-workshop",
+  },
+  {
+    title: "Comunidad educativa cercana",
+    description: "Equipos humanos, cercanos y comprometidos con el bienestar integral de niños, jóvenes y docentes.",
+    image: schoolImages.classroom,
+    testId: "catalog-highlight-classroom",
+  },
+];
 
 const audiences = [
   { value: "todos", label: "Todos" },
@@ -41,7 +68,7 @@ export default function CatalogPage() {
         <motion.div initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }}>
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Catálogo oficial</p>
           <h1 className="mt-4 font-heading text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl" data-testid="catalog-page-title">
-            Biblioteca descargable para toda la comunidad educativa.
+            Para colegios: biblioteca descargable y experiencias reales de implementación.
           </h1>
           <p className="mt-6 max-w-2xl text-sm leading-8 text-slate-600 sm:text-base" data-testid="catalog-page-description">
             Filtra por perfil, formato y necesidad institucional para encontrar guías, plantillas, instrumentos y materiales listos para implementar.
@@ -63,8 +90,54 @@ export default function CatalogPage() {
         </motion.div>
 
         <motion.div initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
-          <img src={resourceBanner} alt="Recursos físicos y digitales para instituciones educativas" className="aspect-[16/11] w-full object-cover object-center" data-testid="catalog-banner-image" />
+          <img src={schoolImages.hero} alt="Equipo Zitro en contexto escolar" className="aspect-[16/11] w-full object-cover object-center" data-testid="catalog-banner-image" />
         </motion.div>
+      </section>
+
+      <section className="mt-10 grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
+        <motion.article initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="rounded-[2rem] border border-slate-200 bg-white p-7 shadow-sm" data-testid="catalog-story-card">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-[#1E3A8A]">
+            <Users className="h-5 w-5" />
+          </div>
+          <p className="mt-6 text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Presencia en colegios</p>
+          <h2 className="mt-3 font-heading text-3xl font-semibold text-slate-900">Las imágenes ahora muestran experiencias reales del trabajo institucional.</h2>
+          <p className="mt-4 text-sm leading-8 text-slate-600" data-testid="catalog-story-description">
+            Integré tus fotos propias para que la sección “Para colegios” refleje mejor el acompañamiento con estudiantes, docentes, equipos de formación y comunidad educativa.
+          </p>
+        </motion.article>
+
+        <div className="grid gap-6 sm:grid-cols-2">
+          <motion.div initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm" data-testid="catalog-team-image-card">
+            <img src={schoolImages.team} alt="Equipo institucional de Zitro" className="aspect-[4/3] w-full object-cover object-center" data-testid="catalog-team-image" />
+          </motion.div>
+          <motion.div initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm" data-testid="catalog-outdoor-image-card">
+            <img src={schoolImages.classroom} alt="Equipo profesional frente a institución educativa" className="aspect-[4/3] w-full object-cover object-center" data-testid="catalog-outdoor-image" />
+          </motion.div>
+        </div>
+      </section>
+
+      <section className="mt-12">
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
+            <ImageIcon className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Galería institucional</p>
+            <h2 className="mt-2 font-heading text-3xl font-semibold text-slate-900">Imágenes destacadas para la experiencia “Para colegios”.</h2>
+          </div>
+        </div>
+
+        <div className="mt-8 grid gap-6 md:grid-cols-3">
+          {imageHighlights.map((item) => (
+            <motion.article key={item.title} initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm" data-testid={item.testId}>
+              <img src={item.image} alt={item.title} className="aspect-[4/3] w-full object-cover object-center" data-testid={`${item.testId}-image`} />
+              <div className="p-6">
+                <h3 className="font-heading text-2xl font-semibold text-slate-900">{item.title}</h3>
+                <p className="mt-3 text-sm leading-7 text-slate-600">{item.description}</p>
+              </div>
+            </motion.article>
+          ))}
+        </div>
       </section>
 
       <section className="mt-10 rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm sm:p-8">

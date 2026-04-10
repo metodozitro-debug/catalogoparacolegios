@@ -57,3 +57,5 @@ RECURSOS PARA INSTITUCIONES EDUCATIVAS
 - El menú principal se refinó visualmente en dos filas equilibradas, con botones más grandes, estilo cercano a la referencia, estado activo con borde marcado, botón Admin discreto y botón Solicitar información destacado.
 
 - Se afinó el encabezado con logo más grande, subtítulo “Área educativa” más institucional y un título “Portal institucional” más alto y condensado, alineado a la izquierda como en la referencia.
+
+- Se integraron imágenes reales del cliente en la sección “Para colegios”, usándolas en banner principal, tarjetas y galería institucional.
