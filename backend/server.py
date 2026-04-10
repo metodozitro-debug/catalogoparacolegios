@@ -1,8 +1,11 @@
+import asyncio
 from datetime import datetime, timedelta, timezone
+import json
 from pathlib import Path
 from typing import List, Literal, Optional
 from unicodedata import normalize
 from urllib.parse import quote
+from urllib.request import Request, urlopen
 import logging
 import os
 import re
@@ -32,6 +35,8 @@ db_name = os.environ["DB_NAME"]
 jwt_secret = os.environ["JWT_SECRET"]
 temp_admin_username = os.environ["TEMP_ADMIN_USERNAME"]
 temp_admin_password = os.environ["TEMP_ADMIN_PASSWORD"]
+apps_script_webhook_url = os.environ.get("APPS_SCRIPT_WEBHOOK_URL")
+apps_script_webhook_secret = os.environ.get("APPS_SCRIPT_WEBHOOK_SECRET")
 
 client = AsyncIOMotorClient(mongo_url)
 db = client[db_name]
@@ -287,16 +292,121 @@ def decode_access_token(token: str) -> dict:
 
 
 def get_sheet_status() -> SheetStatus:
-    configured = all(
-        os.environ.get(key)
-        for key in ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_SPREADSHEET_ID"]
+    if apps_script_webhook_url and apps_script_webhook_secret:
+        return SheetStatus(configured=True, message="Google Sheets conectado mediante Apps Script.")
+
+    return SheetStatus(
+        configured=False,
+        message="Pendiente de APPS_SCRIPT_WEBHOOK_URL y APPS_SCRIPT_WEBHOOK_SECRET para activar la sincronización.",
     )
-    if configured:
-        return SheetStatus(configured=True, message="Credenciales listas para activar la sincronización.")
-    return SheetStatus(configured=False, message="Pendiente de Google Client ID, Client Secret y Spreadsheet ID.")
 
 
-async def maybe_sync_sheet(_: str, __: dict) -> None:
+def build_sheet_sync_payload(kind: str, data: dict) -> tuple[str, dict]:
+    if kind == "users":
+        return (
+            "sync_user",
+            {
+                "created_at": data.get("created_at", ""),
+                "user_id": data.get("id", ""),
+                "nombre": data.get("name", ""),
+                "correo": data.get("email", ""),
+                "institucion": data.get("institution", ""),
+                "telefono": data.get("phone", ""),
+                "rol": data.get("role", USER_ROLE),
+                "estado": data.get("status", "active"),
+                "ultimo_acceso": data.get("last_login_at", ""),
+            },
+        )
+
+    if kind == "downloads":
+        return (
+            "sync_download",
+            {
+                "downloaded_at": data.get("downloaded_at", ""),
+                "download_id": data.get("id", ""),
+                "user_id": data.get("user_id", ""),
+                "nombre": data.get("name", ""),
+                "correo": data.get("email", ""),
+                "institucion": data.get("institution", ""),
+                "telefono": data.get("phone", ""),
+                "recurso_id": data.get("resource_id", ""),
+                "recurso_titulo": data.get("resource_title", ""),
+                "categoria": data.get("category", ""),
+                "archivo_nombre": data.get("file_name", ""),
+                "archivo_url": data.get("file_url", ""),
+            },
+        )
+
+    if kind == "contacts":
+        return (
+            "sync_contact",
+            {
+                "created_at": data.get("created_at", ""),
+                "contact_id": data.get("id", ""),
+                "nombre": data.get("name", ""),
+                "correo": data.get("email", ""),
+                "institucion": data.get("institution", ""),
+                "telefono": data.get("phone", ""),
+                "area_interes": data.get("interest_area", ""),
+                "mensaje": data.get("message", ""),
+                "estado": data.get("status", "received"),
+            },
+        )
+
+    if kind == "resources":
+        return (
+            "sync_resource",
+            {
+                "recurso_id": data.get("id", ""),
+                "titulo": data.get("title", ""),
+                "categoria": data.get("area_label", ""),
+                "descripcion": data.get("description", ""),
+                "file_id": "",
+                "file_name": data.get("file_name", "") or data.get("title", ""),
+                "file_url": data.get("public_download_url", ""),
+                "view_url": data.get("public_download_url", ""),
+                "activo": True,
+                "created_at": data.get("created_at", ""),
+                "updated_at": data.get("updated_at", ""),
+            },
+        )
+
+    raise ValueError(f"Tipo de sincronización no soportado: {kind}")
+
+
+def post_to_apps_script(action: str, payload: dict) -> dict:
+    request_body = json.dumps(
+        {
+            "secret": apps_script_webhook_secret,
+            "action": action,
+            "payload": payload,
+        }
+    ).encode("utf-8")
+
+    request = Request(
+        apps_script_webhook_url,
+        data=request_body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urlopen(request, timeout=20) as response:
+        raw = response.read().decode("utf-8")
+    parsed = json.loads(raw)
+    if not parsed.get("ok"):
+        raise RuntimeError(parsed.get("error") or f"Falló la acción {action} en Apps Script")
+    return parsed
+
+
+async def maybe_sync_sheet(kind: str, data: dict) -> None:
+    if not (apps_script_webhook_url and apps_script_webhook_secret):
+        return None
+
+    action, payload = build_sheet_sync_payload(kind, data)
+    try:
+        result = await asyncio.to_thread(post_to_apps_script, action, payload)
+        logger.info("Apps Script sync ok: %s -> %s", kind, result.get("action", action))
+    except Exception as error:
+        logger.warning("Apps Script sync failed for %s: %s", kind, error)
     return None
 
 
@@ -802,6 +912,7 @@ async def upsert_resource_document(
         "featured": featured,
         "file_path": file_path,
         "file_name": file_name,
+        "public_download_url": f"/api/resources/{slug}/download",
         "created_at": existing_doc.get("created_at") if existing_doc else iso_now(),
         "updated_at": iso_now(),
     }
@@ -813,6 +924,7 @@ async def upsert_resource_document(
 
     resource_count = await db.resources.count_documents({"audience_key": category["key"]})
     await db.categories.update_one({"key": category["key"]}, {"$set": {"resource_count": resource_count, "updated_at": iso_now()}})
+    await maybe_sync_sheet("resources", resource_doc)
     return to_resource_response(resource_doc)
 
 
