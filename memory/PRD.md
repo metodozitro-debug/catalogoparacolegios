@@ -45,3 +45,9 @@ RECURSOS PARA INSTITUCIONES EDUCATIVAS
 2. Añadir múltiples administradores administrables desde la interfaz.
 3. Implementar reintentos o registro de fallos para el webhook de Google Sheets.
 4. Cargar textos y recursos finales para la sección de iglesias cristianas.
+
+
+## Actualización reciente
+- Se reemplazó el administrador temporal por administradores definitivos: ALEX, PABLO y ADMIN.
+- El panel ahora permite crear y eliminar administradores desde la interfaz.
+- La sincronización con Google Sheets ahora reintenta hasta 5 veces y registra eventos visibles en la pestaña de sincronización.
