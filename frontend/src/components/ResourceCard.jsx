@@ -4,7 +4,7 @@ import { ArrowDownToLine, FileSpreadsheet, FileText, MonitorPlay, Shapes } from 
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { downloadProtectedResource } from "@/lib/api";
+import { downloadProtectedResource, getStreamUrl } from "@/lib/api";
 import { buildDonationMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
 import { useAuth } from "@/context/AuthContext";
 import { UserAccessDialog } from "@/components/UserAccessDialog";
@@ -68,6 +68,20 @@ export const ResourceCard = ({ resource, compact = false }) => {
     context: `Quiero apoyar la causa después de conocer el recurso: ${resource.title}.`,
   });
 
+  const mediaPreview = resource.has_custom_file && resource.media_kind ? (
+    resource.media_kind === "video" ? (
+      <video controls className="mt-4 aspect-video w-full rounded-[1.25rem] bg-slate-950 object-cover" data-testid={`resource-video-${resource.slug}`}>
+        <source src={getStreamUrl(resource.slug)} type="video/mp4" />
+      </video>
+    ) : (
+      <div className="mt-4 rounded-[1.25rem] bg-slate-50 p-4" data-testid={`resource-audio-wrapper-${resource.slug}`}>
+        <audio controls className="w-full" data-testid={`resource-audio-${resource.slug}`}>
+          <source src={getStreamUrl(resource.slug)} type={resource.format === "OGG" ? "audio/ogg" : resource.format === "WAV" ? "audio/wav" : "audio/mpeg"} />
+        </audio>
+      </div>
+    )
+  ) : null;
+
   return (
     <>
       <motion.div initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
@@ -98,6 +112,7 @@ export const ResourceCard = ({ resource, compact = false }) => {
               <p className="text-sm leading-7 text-slate-600" data-testid={`resource-description-${resource.slug}`}>
                 {resource.description}
               </p>
+              {mediaPreview}
             </div>
 
             <div className="mt-4 rounded-[1.25rem] bg-amber-50 p-4 text-sm leading-7 text-amber-900" data-testid={`resource-donation-note-${resource.slug}`}>
@@ -110,6 +125,11 @@ export const ResourceCard = ({ resource, compact = false }) => {
                 <p className="mt-1 font-medium text-slate-700" data-testid={`resource-size-${resource.slug}`}>
                   {resource.file_size}
                 </p>
+                {resource.media_kind ? (
+                  <p className="mt-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#1E3A8A]" data-testid={`resource-media-kind-${resource.slug}`}>
+                    Reproducible en línea
+                  </p>
+                ) : null}
                 {downloadStarted ? (
                   <p className="mt-2 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700" data-testid={`resource-download-started-${resource.slug}`}>
                     Descarga iniciada

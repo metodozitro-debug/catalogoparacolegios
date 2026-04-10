@@ -43,6 +43,7 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 JWT_ALGORITHM = "HS256"
 USER_ROLE = "user"
 ADMIN_ROLE = "admin"
+MEDIA_FORMATS = {"MP4": "video", "MP3": "audio", "WAV": "audio", "OGG": "audio"}
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -83,6 +84,7 @@ class ResourceItem(BaseModel):
     file_size: str
     featured: bool
     has_custom_file: bool = False
+    media_kind: Optional[str] = None
 
 
 class StatItem(BaseModel):
@@ -332,6 +334,8 @@ async def get_current_admin(current_user: SessionUser = Depends(get_current_user
 def format_file_size_from_bytes(size_in_bytes: int) -> str:
     if size_in_bytes < 1024:
         return f"{size_in_bytes} B"
+    if size_in_bytes < 1024 * 1024:
+        return f"{size_in_bytes / 1024:.1f} KB"
     size_in_mb = size_in_bytes / (1024 * 1024)
     return f"{size_in_mb:.1f} MB"
 
@@ -394,6 +398,7 @@ async def get_resources_from_db() -> List[dict]:
 
 
 def to_resource_response(doc: dict) -> ResourceItem:
+    media_kind = MEDIA_FORMATS.get(doc["format"].upper()) if doc.get("file_path") else None
     return ResourceItem(
         id=doc["id"],
         title=doc["title"],
@@ -408,6 +413,7 @@ def to_resource_response(doc: dict) -> ResourceItem:
         file_size=doc["file_size"],
         featured=bool(doc.get("featured", False)),
         has_custom_file=bool(doc.get("file_path")),
+        media_kind=media_kind,
     )
 
 
@@ -644,6 +650,27 @@ async def download_resource(resource_slug: str, current_user: SessionUser = Depe
         headers=build_download_headers(file_name),
         media_type="text/markdown",
     )
+
+
+@api_router.get("/resources/{resource_slug}/stream")
+async def stream_resource(resource_slug: str):
+    resource = await db.resources.find_one({"slug": resource_slug}, {"_id": 0})
+    if resource is None:
+        raise HTTPException(status_code=404, detail="Recurso no encontrado")
+
+    if not resource.get("file_path") or not Path(resource["file_path"]).exists():
+        raise HTTPException(status_code=404, detail="Este recurso todavía no tiene un archivo multimedia")
+
+    media_kind = MEDIA_FORMATS.get(resource["format"].upper())
+    if media_kind is None:
+        raise HTTPException(status_code=404, detail="Este recurso no es reproducible en línea")
+
+    media_type = "video/mp4" if media_kind == "video" else {
+        "MP3": "audio/mpeg",
+        "WAV": "audio/wav",
+        "OGG": "audio/ogg",
+    }.get(resource["format"].upper(), "application/octet-stream")
+    return FileResponse(path=resource["file_path"], filename=resource.get("file_name") or Path(resource["file_path"]).name, media_type=media_type)
 
 
 @api_router.post("/contact", response_model=ContactRequestResponse)

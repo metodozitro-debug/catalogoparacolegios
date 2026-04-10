@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Database, FolderOpen, LogOut, Settings2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -47,7 +47,7 @@ export default function AdminDashboardPage() {
 
   const token = adminSession?.token;
 
-  const loadAdminData = async () => {
+  const loadAdminData = useCallback(async () => {
     if (!token) return;
     const [overviewData, resourcesData, categoriesData, usersData, downloadsData, contactsData] = await Promise.all([
       getAdminOverview(token),
@@ -67,7 +67,7 @@ export default function AdminDashboardPage() {
       ...current,
       category_key: current.category_key || categoriesData[0]?.key || "",
     }));
-  };
+  }, [token]);
 
   useEffect(() => {
     loadAdminData().catch(() => setFeedbackMessage("No fue posible cargar toda la información del panel."));
@@ -259,7 +259,7 @@ export default function AdminDashboardPage() {
                         <SelectValue placeholder="Formato" />
                       </SelectTrigger>
                       <SelectContent>
-                        {["PDF", "DOCX", "XLSX", "MP4"].map((item) => (
+                        {["PDF", "DOCX", "XLSX", "MP4", "MP3", "WAV", "OGG"].map((item) => (
                           <SelectItem key={item} value={item} data-testid={`admin-resource-format-option-${item.toLowerCase()}`}>
                             {item}
                           </SelectItem>
@@ -270,6 +270,9 @@ export default function AdminDashboardPage() {
                   <div>
                     <Label htmlFor="resource-file">Archivo real</Label>
                     <Input id="resource-file" name="file" type="file" onChange={handleResourceChange} className="mt-3 h-12 rounded-2xl border-slate-300 pt-2.5" data-testid="admin-resource-file-input" />
+                    <p className="mt-2 text-xs leading-6 text-slate-500" data-testid="admin-resource-file-help">
+                      Puedes subir documentos, videos, canciones y podcasts. Los formatos multimedia quedarán listos para reproducirse y descargarse.
+                    </p>
                   </div>
                   <label className="md:col-span-2 flex items-center gap-3 rounded-[1.25rem] bg-slate-50 p-4 text-sm text-slate-700" data-testid="admin-resource-featured-toggle">
                     <input type="checkbox" name="featured" checked={resourceForm.featured} onChange={handleResourceChange} className="h-4 w-4" />

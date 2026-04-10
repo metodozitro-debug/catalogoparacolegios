@@ -9,6 +9,7 @@ import DonationsPage from "@/pages/DonationsPage";
 import AdminLoginPage from "@/pages/AdminLoginPage";
 import AdminDashboardPage from "@/pages/AdminDashboardPage";
 import { useAuth } from "@/context/AuthContext";
+import ChristianResourcesPage from "@/pages/ChristianResourcesPage";
 
 const AppShell = ({ children }) => <PortalLayout>{children}</PortalLayout>;
 
@@ -29,6 +30,7 @@ function App() {
           <Route path="/catalogo" element={<AppShell><CatalogPage /></AppShell>} />
           <Route path="/novedades" element={<AppShell><NewsPage /></AppShell>} />
           <Route path="/donaciones" element={<AppShell><DonationsPage /></AppShell>} />
+          <Route path="/iglesias-cristianas" element={<AppShell><ChristianResourcesPage /></AppShell>} />
           <Route path="/contacto" element={<AppShell><ContactPage /></AppShell>} />
           <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route path="/admin" element={<AdminGuard><AdminDashboardPage /></AdminGuard>} />

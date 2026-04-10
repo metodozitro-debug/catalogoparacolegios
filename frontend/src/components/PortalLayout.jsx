@@ -6,8 +6,10 @@ import { useAuth } from "@/context/AuthContext";
 const navItems = [
   { to: "/", label: "Inicio", icon: Building2 },
   { to: "/catalogo", label: "Catálogo", icon: LibraryBig },
+  { to: "/iglesias-cristianas", label: "Recursos para iglesias cristianas", icon: HandHeart },
   { to: "/novedades", label: "Novedades", icon: CalendarDays },
   { to: "/donaciones", label: "Donaciones", icon: HandHeart },
+  { href: "https://www.yenniferortiz.com", label: "Qué es Método Zitro", icon: Building2, external: true },
   { to: "/contacto", label: "Contacto", icon: Mail },
 ];
 
@@ -37,23 +39,41 @@ export const PortalLayout = ({ children }) => {
           </NavLink>
 
           <nav className="flex flex-wrap items-center gap-2" data-testid="primary-navigation">
-            {navItems.map(({ to, label, icon: Icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                data-testid={`nav-link-${label.toLowerCase()}`}
-                className={({ isActive }) =>
-                  `inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
-                    isActive
-                      ? "bg-slate-900 text-white"
-                      : "bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                  }`
-                }
-              >
-                <Icon className="h-4 w-4" />
-                {label}
-              </NavLink>
-            ))}
+            {navItems.map(({ to, href, label, icon: Icon, external }) => {
+              if (external) {
+                return (
+                  <a
+                    key={label}
+                    href={href}
+                    target="_blank"
+                    rel="noreferrer"
+                    data-testid={`nav-link-${label.toLowerCase()}`}
+                    className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    <Icon className="h-4 w-4" />
+                    {label}
+                  </a>
+                );
+              }
+
+              return (
+                <NavLink
+                  key={to}
+                  to={to}
+                  data-testid={`nav-link-${label.toLowerCase()}`}
+                  className={({ isActive }) =>
+                    `inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                      isActive
+                        ? "bg-slate-900 text-white"
+                        : "bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    }`
+                  }
+                >
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </NavLink>
+              );
+            })}
           </nav>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -101,16 +121,29 @@ export const PortalLayout = ({ children }) => {
           <div>
             <p className="font-heading text-sm font-semibold text-white">Secciones</p>
             <div className="mt-4 flex flex-col gap-3">
-              {navItems.map(({ to, label }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  className="text-sm text-slate-400 transition-colors hover:text-white"
-                  data-testid={`footer-link-${label.toLowerCase()}`}
-                >
-                  {label}
-                </NavLink>
-              ))}
+              {navItems.map(({ to, href, label, external }) =>
+                external ? (
+                  <a
+                    key={label}
+                    href={href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-sm text-slate-400 transition-colors hover:text-white"
+                    data-testid={`footer-link-${label.toLowerCase()}`}
+                  >
+                    {label}
+                  </a>
+                ) : (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    className="text-sm text-slate-400 transition-colors hover:text-white"
+                    data-testid={`footer-link-${label.toLowerCase()}`}
+                  >
+                    {label}
+                  </NavLink>
+                )
+              )}
             </div>
           </div>
 

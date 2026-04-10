@@ -29,6 +29,7 @@ export const submitContact = async (payload) => {
 };
 
 export const getDownloadUrl = (slug) => `${API}/resources/${slug}/download`;
+export const getStreamUrl = (slug) => `${API}/resources/${slug}/stream`;
 
 export const registerUser = async (payload) => {
   const response = await apiClient.post("/auth/register", payload);

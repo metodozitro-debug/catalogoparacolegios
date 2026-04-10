@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useState } from "react";
 
 const USER_STORAGE_KEY = "portal-user-session";
 const ADMIN_STORAGE_KEY = "portal-admin-session";
@@ -39,19 +39,16 @@ export const AuthProvider = ({ children }) => {
   const logoutUser = () => setUserSession(null);
   const logoutAdmin = () => setAdminSession(null);
 
-  const value = useMemo(
-    () => ({
-      userSession,
-      adminSession,
-      setUserSession,
-      setAdminSession,
-      logoutUser,
-      logoutAdmin,
-      isUserAuthenticated: Boolean(userSession?.token),
-      isAdminAuthenticated: Boolean(adminSession?.token),
-    }),
-    [userSession, adminSession]
-  );
+  const value = {
+    userSession,
+    adminSession,
+    setUserSession,
+    setAdminSession,
+    logoutUser,
+    logoutAdmin,
+    isUserAuthenticated: Boolean(userSession?.token),
+    isAdminAuthenticated: Boolean(adminSession?.token),
+  };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
