@@ -1,0 +1,118 @@
+{
+  "project_name": "Recursos Para Instituciones Educativas",
+  "theme": "LIGHT",
+  "archetype": "4 (Swiss & High-Contrast) - Modified for Modern Institutional",
+  "domain_context": "Educational Institution Resource Portal",
+  "design_philosophy": "Authoritative, organized, and highly functional. The UI must feel like a modern, premium digital library. It should prioritize clarity, legibility, and easy navigation for diverse user profiles (Teachers, Students, Parents, Admins). It relies on a structural bento-grid approach with 'Control Room' density for resource catalogs to maximize data visibility.",
+  "colors": {
+    "background": {
+      "primary": "#F8FAFC",
+      "secondary": "#FFFFFF",
+      "tertiary": "#F1F5F9"
+    },
+    "text": {
+      "primary": "#0F172A",
+      "secondary": "#475569",
+      "tertiary": "#64748B",
+      "inverse": "#FFFFFF"
+    },
+    "brand": {
+      "primary": "#1E3A8A",
+      "primary_hover": "#1E40AF",
+      "accent": "#D97706",
+      "accent_hover": "#B45309"
+    },
+    "border": {
+      "default": "#E2E8F0",
+      "focus": "#1E3A8A"
+    },
+    "status": {
+      "success": "#16A34A",
+      "warning": "#EAB308",
+      "error": "#DC2626",
+      "info": "#2563EB"
+    }
+  },
+  "typography": {
+    "headings": {
+      "family": "'Outfit', sans-serif",
+      "weights": ["400", "600", "700"],
+      "h1": "text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#0F172A]",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight text-[#0F172A]",
+      "h3": "text-xl sm:text-2xl font-semibold text-[#0F172A]",
+      "h4": "text-lg sm:text-xl font-medium text-[#1E3A8A]",
+      "overline": "text-xs font-bold uppercase tracking-[0.2em] text-[#64748B]"
+    },
+    "body": {
+      "family": "'IBM Plex Sans', sans-serif",
+      "weights": ["400", "500"],
+      "default": "text-base text-[#475569] leading-relaxed",
+      "small": "text-sm text-[#64748B] leading-normal"
+    }
+  },
+  "spacing_and_layout": {
+    "philosophy": "Generous spacing for editorial/portal pages, strict dense grids for the resource catalog.",
+    "container": "max-w-7xl mx-auto px-6 sm:px-8 lg:px-12",
+    "section_spacing": "py-20 lg:py-32",
+    "grids": {
+      "portal_home": "grid grid-cols-1 md:grid-cols-8 lg:grid-cols-12 gap-8 (Mode A: Tetris Grid)",
+      "resource_catalog": "grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6 (Mode B: Control Room)"
+    }
+  },
+  "surface_strategies": {
+    "header": "Glassmorphism: bg-white/80 backdrop-blur-xl border-b border-slate-200. Sticky top, z-50.",
+    "cards": "Solid background (bg-white), subtle border (border border-slate-200), rounded-xl, hover:shadow-lg transition-all duration-300.",
+    "footer": "Solid dark background (bg-slate-900), high contrast text (text-slate-300), large padding (py-24).",
+    "buttons": {
+      "primary": "bg-[#1E3A8A] text-white hover:bg-[#1E40AF] px-6 py-3 rounded-lg font-medium transition-colors",
+      "secondary": "bg-white text-[#1E3A8A] border border-[#1E3A8A] hover:bg-slate-50 px-6 py-3 rounded-lg font-medium transition-colors"
+    }
+  },
+  "components": {
+    "navigation": "Shadcn Navigation Menu or custom flex layout with Logo left, Links center, CTA right. Include active states.",
+    "hero": "Split layout or full width with abstract background. Must use dark/transparent overlay (bg-slate-900/40) if placing text over images.",
+    "resource_filters": "Shadcn Tabs for Audience (Teachers, Students, Parents), Shadcn Select for Categories/Areas, Shadcn Input for Search.",
+    "download_card": "Custom card using HTML/Tailwind. Includes icon (PDF/Doc), title, description snippet, file size, and a download icon button.",
+    "news_carousel": "Use Embla Carousel (Shadcn Carousel) to display institutional news and upcoming events.",
+    "contact_form": "Shadcn Form, Input, Textarea, Button. Left-aligned labels, clear validation states."
+  },
+  "motion_and_interaction": {
+    "hover_states": "All interactive elements must change state. Cards lift (-translate-y-1), buttons darken.",
+    "page_transitions": "Subtle fade-in and slide-up for content blocks using Framer Motion (initial={opacity: 0, y: 20} animate={opacity: 1, y: 0}).",
+    "scroll": "Use Lenis for smooth momentum scrolling to provide a premium feel."
+  },
+  "assets_and_media": {
+    "icons": {
+      "library": "@phosphor-icons/react",
+      "style": "Regular or Duotone for standard UI, Fill for active states."
+    },
+    "images": {
+      "hero_background": {
+        "url": "https://static.prod-images.emergentagent.com/jobs/8b456a58-36c4-490e-b25d-9fbe4636f6a2/images/0b4dafd9b05b5991f28a0a1634ebcae138c203068511bb3e125145c7fcf17c4b.png",
+        "description": "Abstract minimalist geometric background in deep navy blue and soft gold, institutional professional feel.",
+        "usage": "Hero section background image with text overlay."
+      },
+      "resource_banner": {
+        "url": "https://static.prod-images.emergentagent.com/jobs/8b456a58-36c4-490e-b25d-9fbe4636f6a2/images/0a529f55558783fb1abfbadfaa87bf23e4da87ab22903a5ed4891282a440c7cd.png",
+        "description": "Clean modern composition of physical folders and digital tablets on a wooden desk.",
+        "usage": "Header image for the specific Resource Catalog/Library page."
+      },
+      "campus_life": {
+        "url": "https://images.unsplash.com/photo-1612277107663-a65c0f67be64?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2Mzl8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjB1bml2ZXJzaXR5JTIwY2FtcHVzJTIwc3R1ZGVudHN8ZW58MHx8fHwxNzc1ODM0NjEzfDA&ixlib=rb-4.1.0&q=85",
+        "description": "Modern university campus hallway with students.",
+        "usage": "Institutional News or 'About the Portal' section."
+      },
+      "teacher_student": {
+        "url": "https://images.unsplash.com/photo-1758685733926-00cba008215b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzd8MHwxfHNlYXJjaHwxfHx0ZWFjaGVyJTIwaGVscGluZyUyMHN0dWRlbnRzJTIwY2xhc3Nyb29tfGVufDB8fHx8MTc3NTgzNDYxM3ww&ixlib=rb-4.1.0&q=85",
+        "description": "Teacher helping student in classroom.",
+        "usage": "Featured image for the 'Teachers/Pedagogical' resources profile."
+      }
+    }
+  },
+  "technical_rules": {
+    "testing": "All interactive elements must include 'data-testid' attributes (e.g., data-testid='download-resource-button', data-testid='contact-submit').",
+    "accessibility": "Ensure 4.5:1 contrast for text. Use semantic HTML. Inputs must have associated labels.",
+    "framework": "React JS, Tailwind CSS, Shadcn UI primitives, Framer Motion for animations.",
+    "components_to_install": ["button", "input", "textarea", "form", "select", "tabs", "card", "carousel"]
+  }
+}
